@@ -86,9 +86,13 @@ class PatchPanel extends HTMLElement {
   }
   set hass(h) {
     const prev = this.h;
+    const stamp = h.states[SENSOR]?.last_updated;
+    const changed = this.reportStamp !== stamp;
+    this.reportStamp = stamp;
     this.h = h;
     if (
       !prev ||
+      changed ||
       prev.user !== h.user ||
       prev.connected !== h.connected ||
       prev.states[SENSOR] !== h.states[SENSOR] ||
@@ -107,7 +111,9 @@ class PatchPanel extends HTMLElement {
             /^(update\.|sensor\.homelab_packages_|input_(button|text)\.lab_)/.test(k) &&
             current[k] !== prev.states[k],
         ) ||
-        Object.keys(prev.states).some((k) => k.startsWith("update.") && !current[k])
+        Object.keys(prev.states).some(
+          (k) => /^(update\.|sensor\.homelab_packages_)/.test(k) && !current[k],
+        )
       )
         this.draw();
     }, 500);
@@ -415,7 +421,8 @@ class PatchPanel extends HTMLElement {
       const section = el("section");
       for (const g of hosts) {
         const k = String(g.id),
-          pkg = states["sensor.homelab_packages_" + k]?.attributes;
+          pkg = states["sensor.homelab_packages_" + k]?.attributes,
+          held = array(g.held);
         const details = el("details");
         const desc =
           text(g.status) +
@@ -424,6 +431,7 @@ class PatchPanel extends HTMLElement {
           " packages · " +
           text(g.security) +
           " security" +
+          (held.length ? " · " + text(g.held_count ?? held.length) + " held for review" : "") +
           (g.reboot ? " · Restart required" : "");
         details.append(el("summary", "", g.name + " · " + k, note(desc)));
         const box = el(
@@ -431,7 +439,12 @@ class PatchPanel extends HTMLElement {
           "pad",
           actions(this.action(k, "Update"), this.action("restart_" + k, "Restart")),
         );
-        if (pkg?.checked === a.checked)
+        if (held.length)
+          box.append(
+            el("p", "", "Held by package policy · " + held.slice(0, 150).map(text).join(", ")),
+            note(text(g.held_security ?? 0) + " held from security repositories. Review separately."),
+          );
+        if (pkg && pkg.checked === a.checked && g.count > 0)
           box.append(
             el(
               "p",
@@ -445,6 +458,7 @@ class PatchPanel extends HTMLElement {
                 (array(pkg.security).slice(0, 150).map(text).join(", ") || "None reported"),
             ),
           );
+        if (g.count === 0) box.append(note("No eligible OS packages."));
         details.open = this.expanded?.has(k) || false;
         details.firstElementChild.onclick = (event) => {
           event.preventDefault();
