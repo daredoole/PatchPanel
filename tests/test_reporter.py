@@ -110,3 +110,25 @@ def test_cli(tmp_path, monkeypatch):
     ):
         monkeypatch.setattr(app.sys, "argv", ["reporter", "once"])
         runpy.run_path(app.__file__, run_name="__main__")
+
+
+def test_cached_queries(monkeypatch, tmp_path):
+    run = Mock(
+        return_value=SimpleNamespace(returncode=100, stdout="app.noarch 2 updates", stderr="")
+    )
+    monkeypatch.setattr(app.subprocess, "run", run)
+    monkeypatch.setattr(app.Path, "is_file", lambda p: str(p) == "/usr/bin/dnf")
+    assert app.inventory()["packages"] == ["app.noarch"]
+    assert run.call_args.args == (app.DNF4,)
+    monkeypatch.setattr(app.Path, "is_file", lambda p: str(p) == "/usr/bin/pacman")
+    monkeypatch.setattr(app, "PACMAN_INDEX", tmp_path)
+    assert app.inventory()["count"] is None
+    (tmp_path / "core.db").write_bytes(b"index")
+    run.return_value = SimpleNamespace(returncode=1, stdout="", stderr="missing database")
+    assert app.inventory()["count"] is None
+    run.return_value.stderr = ""
+    assert app.inventory()["count"] == 0
+    run.return_value = SimpleNamespace(returncode=0, stdout="example\nfoo++\n", stderr="")
+    assert app.inventory()["packages"] == ["example", "foo++"]
+    assert run.call_args.args == (app.PACMAN,)
+    assert app.parse("pacman", 0, "malformed input") == (None, None)

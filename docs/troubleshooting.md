@@ -19,6 +19,10 @@ If a request times out, check the last bridge result and the guest’s current s
 
 **Waiting or delayed.** Run `python3 -I patch_panel_reporter.py once` as the original user. The reporter reads an owner-only file at `~/.config/patch-panel/machine.json`. Keep it private. After a reload, wait for the next report. A machine with no supported cache can report without a numeric count. Run `check` locally to inspect the result.
 
+**Review appears without Install.** Verify that the owner is signed in and the same entity is selected in both a group and the install field under [Configure providers](getting-started.md#docker-and-linux-providers). Direct installation requires a registered provider, distinct installed and available versions and install support. Firmware, Home Assistant system updates, HACS, skipped versions and active jobs stay in review. A busy bridge or disconnected session also blocks the button.
+
+**The provider accepted an update but the list has not changed.** Look at the entity’s installed version, latest version and progress in Home Assistant. An accepted call can still be running. After 15 minutes without confirmation or active progress, Patch Panel reports an unverified result. Check provider logs before trying again. Reloading the page clears local tracking.
+
 **Inventory has no restart button.** This is intentional. The portable reporter only sends inventory. Native update providers and the optional maintenance bridge authorize their own actions.
 
 **APT says Check unavailable.** Some container images remove the package lists after installation. Without a readable, nonempty package index in the default directory the reporter cannot verify the count. Refresh the index through your usual maintenance process.

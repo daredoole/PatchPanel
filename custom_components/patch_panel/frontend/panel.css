@@ -265,8 +265,9 @@ details + details {
   margin-top: 10px;
 }
 .row input[type="search"] {
-  max-width: 100%;
-  width: 330px;
+  flex: 1 1 150px;
+  min-width: 0;
+  max-width: min(100%, 480px);
 }
 .line {
   flex-wrap: wrap;

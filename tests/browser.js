@@ -134,6 +134,124 @@ try {
   });
   await page.getByText("Add your first Linux machine").waitFor();
   await page.evaluate(() => {
+    window.providerCalls = [];
+    window.source = "update.wud_music";
+    window.config = { docker: [source], linux: ["update.linux"], installs: [source, "update.linux"] };
+    window.provider = (attributes = {}, state = "on", options = {}) => {
+      card.hass = {
+        ...h,
+        entities: {
+          [source]: { platform: "mqtt", device_id: "demo" },
+          "update.linux": { platform: "sample" },
+        },
+        states: {
+          [source]: {
+            state,
+            attributes: {
+              friendly_name: "Music",
+              installed_version: "1",
+              latest_version: "2",
+              supported_features: 11,
+              ...attributes,
+            },
+          },
+          "update.linux": {
+            state: "on",
+            attributes: {
+              friendly_name: "Packages",
+              installed_version: "1",
+              latest_version: "2",
+              supported_features: 1,
+            },
+          },
+        },
+        callService: async (...args) => providerCalls.push(args),
+        ...options,
+      };
+    };
+    provider();
+  });
+  await click("Docker");
+  await page.getByText("Music", { exact: true }).waitFor();
+  const installs = () => page.getByRole("button", { name: "Install", exact: true }).count();
+  assert.equal(await installs(), 0);
+  await click("Review");
+  assert.equal(await page.evaluate(() => opened.at(-1)), "update.wud_music");
+  await page.evaluate(() => {
+    card.panel = { config: { sources: config } };
+  });
+  await click("Install");
+  await click("Cancel");
+  await click("Install");
+  await page.evaluate(() => provider({ latest_version: "3" }));
+  await click("Confirm install");
+  await page.getByText(/permissions changed/).waitFor();
+  await click("Install");
+  await page.clock.fastForward(121000);
+  await click("Confirm install");
+  assert.deepEqual(await page.evaluate(() => providerCalls), []);
+  await page.evaluate(() => {
+    for (const override of [
+      { device_class: "firmware" },
+      { in_progress: true },
+      { skipped_version: "2" },
+      { supported_features: 0 },
+      { latest_version: "1" },
+      { installed_version: null },
+    ]) {
+      provider(override);
+      if (card.offer(source)) throw Error("Unsafe offer");
+    }
+    for (const options of [
+      { connected: false },
+      { user: { is_admin: true, is_owner: false } },
+      { entities: {} },
+      { entities: { [source]: { platform: "hassio" } } },
+    ]) {
+      provider({}, "on", options);
+      if (card.offer(source)) throw Error("Unexpected permission");
+    }
+    provider();
+  });
+  await click("Install");
+  await click("Confirm install");
+  assert.deepEqual(await page.evaluate(() => providerCalls), [
+    ["update", "install", { entity_id: "update.wud_music", version: "2", backup: true }],
+  ]);
+  await page.evaluate(() => provider({ in_progress: true, update_percentage: 34 }));
+  await page.getByText(/Installing 34%/).waitFor();
+  assert.equal(await installs(), 0);
+  await page.evaluate(() => provider({ installed_version: "2" }, "off"));
+  await page.getByText(/updated to 2/).waitFor();
+  assert.equal(await page.getByText("Music", { exact: true }).count(), 0);
+  await click("Show all");
+  await page.getByText(/Current · 2/).waitFor();
+  await click("Inventory");
+  await page.evaluate(() =>
+    provider({}, "on", {
+      callService: async () => {
+        throw Error("private details");
+      },
+    }),
+  );
+  await click("Install");
+  await click("Confirm install");
+  await page.getByText(/Unable to confirm installation/).waitFor();
+  await page.evaluate(() => provider());
+  await click("Install");
+  await click("Confirm install");
+  assert.deepEqual(await page.evaluate(() => providerCalls.at(-1)), [
+    "update",
+    "install",
+    { entity_id: "update.linux" },
+  ]);
+  await page.clock.fastForward(930000);
+  await page.getByText(/Installation unverified/).waitFor();
+  await page.clock.setSystemTime(Date.now());
+  await page.evaluate(() => {
+    card.panel = { config: {} };
+  });
+  await page.evaluate(() => {
     const t = (Date.now() / 1000) | 0;
     window.states = {};
     for (const k of ["7", "restart_7", "confirm", "cancel", "refresh", "immich", "scrypted"])

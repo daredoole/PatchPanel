@@ -39,7 +39,7 @@ def valid(d: Any) -> bool:
     return bool(
         isinstance(d["os"], str)
         and re.fullmatch(r"[A-Za-z0-9 ._()+/-]{1,80}", d["os"])
-        and d["manager"] in ("apt", "dnf", "unsupported")
+        and d["manager"] in ("apt", "dnf", "pacman", "unsupported")
         and (d["reboot"] is None or type(d["reboot"]) is bool)
         and isinstance(p, list)
         and len(p) <= 50

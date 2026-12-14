@@ -1,4 +1,4 @@
-// Restrict the UI to the existing bridge protocol. The bridge must authorize independently.
+// UI safeguards. Home Assistant and the maintenance bridge authorize independently.
 export const SENSOR = "sensor.homelab_updates";
 export const PLAN = "input_text.lab_update_schedule";
 export const PREFIX = "input_button.lab_patch_";
@@ -132,4 +132,57 @@ export function dispatch(h, enabled, request, now) {
     button = "confirm";
   } else if (a.pending && key !== "cancel") throw Error("An action is already pending.");
   return h.callService("input_button", "press", { entity_id: PREFIX + button });
+}
+
+// Classifying an entity for display never grants install permission.
+export function providerOffer(h, groups, id, idle) {
+  const state = h.states[id],
+    d = state?.attributes,
+    provider = h.entities?.[id];
+  if (
+    !idle ||
+    h.user?.is_owner !== true ||
+    h.user.is_admin !== true ||
+    h.connected === false ||
+    h.states[SENSOR]?.attributes?.busy ||
+    h.states[SENSOR]?.attributes?.pending ||
+    !groups?.installs.has(id) ||
+    !(groups.docker.has(id) || groups.linux.has(id)) ||
+    !/^update\.[a-z0-9_]+$/.test(id) ||
+    !provider?.platform ||
+    ["hassio", "homeassistant", "hacs", "homeassistant_os", "homeassistant_core"].includes(
+      provider.platform,
+    ) ||
+    state?.state !== "on" ||
+    d.device_class === "firmware" ||
+    d.in_progress ||
+    d.skipped_version ||
+    !Number.isSafeInteger(d.supported_features) ||
+    d.supported_features < 1 ||
+    !(d.supported_features & 1) ||
+    ![d.installed_version, d.latest_version].every(
+      (v) =>
+        typeof v === "string" && v.trim() && v.length <= 120 && !["unknown", "unavailable"].includes(v),
+    ) ||
+    d.installed_version === d.latest_version
+  )
+    return null;
+  return {
+    id,
+    group: groups.docker.has(id) ? "docker" : "linux",
+    platform: provider.platform,
+    device: provider.device_id,
+    stamp: state.last_updated,
+    from: d.installed_version,
+    to: d.latest_version,
+    pin: Boolean(d.supported_features & 2),
+    backup: Boolean(d.supported_features & 8),
+  };
+}
+
+export function installParams(offer) {
+  const params = { entity_id: offer.id };
+  if (offer.pin) params.version = offer.to;
+  if (offer.backup) params.backup = true;
+  return params;
 }

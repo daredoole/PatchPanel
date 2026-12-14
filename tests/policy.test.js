@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   permitted,
+  providerOffer,
+  installParams,
   ready,
   dispatch,
   validPlan,
@@ -221,4 +223,68 @@ test("reject stale, malformed and out-of-scope plans", () => {
     large.u[4].push(String(id));
   }
   assert(!validPlan(large, states, a.hosts));
+});
+
+test("Only explicitly enabled, ready providers can request a single installation", () => {
+  const id = "update.media";
+  const attributes = { installed_version: "1", latest_version: "2", supported_features: 11 };
+  const h = {
+    user: { is_admin: true, is_owner: true },
+    states: { [id]: { state: "on", attributes } },
+    entities: { [id]: { platform: "example", device_id: "demo" } },
+  };
+  const groups = { docker: new Set([id]), linux: new Set(), installs: new Set([id]) };
+  const offer = () => providerOffer(h, groups, id, true);
+  assert.deepEqual(installParams(offer()), { entity_id: id, version: "2", backup: true });
+  assert.equal(offer().group, "docker");
+  assert.equal(providerOffer(h, groups, id, false), null);
+  assert.equal(providerOffer(h, undefined, id, true), null);
+  groups.docker.clear();
+  assert.equal(offer(), null);
+  groups.linux.add(id);
+  assert.equal(offer().group, "linux");
+  attributes.supported_features = 1;
+  assert.deepEqual(installParams(offer()), { entity_id: id });
+  for (const change of [
+    { installed_version: "unknown" },
+    { latest_version: " " },
+    { latest_version: "1" },
+    { latest_version: "x".repeat(121) },
+    { installed_version: null },
+    { skipped_version: "2" },
+    { in_progress: true },
+    { device_class: "firmware" },
+    ...[-1, 0, 2, 4, 8, "1", null].map((supported_features) => ({ supported_features })),
+  ]) {
+    h.states[id].attributes = { ...attributes, ...change };
+    assert.equal(offer(), null);
+  }
+  h.states[id].attributes = attributes;
+  for (const platform of [
+    "hacs",
+    "hassio",
+    "homeassistant",
+    "homeassistant_core",
+    "homeassistant_os",
+    null,
+  ]) {
+    h.entities[id].platform = platform;
+    assert.equal(offer(), null);
+  }
+  h.entities[id].platform = "example";
+  for (const change of [
+    { connected: false },
+    { user: {} },
+    { user: { is_owner: true } },
+    { entities: {} },
+    { states: {} },
+    { states: { [id]: { state: "off" } } },
+    ...[{ busy: true }, { pending: "7" }].map((attributes) => ({
+      states: { ...h.states, [SENSOR]: { attributes } },
+    })),
+  ]) {
+    assert.equal(providerOffer({ ...h, ...change }, groups, id, true), null);
+  }
+  groups.installs.clear();
+  assert.equal(offer(), null);
 });

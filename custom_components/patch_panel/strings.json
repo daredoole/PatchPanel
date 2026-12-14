@@ -22,7 +22,8 @@
         "data": {
           "controls": "Allow owner requests to my existing fleet bridge",
           "machine": "Add a machine by name",
-          "remove": "Disconnect an existing machine"
+          "remove": "Disconnect an existing machine",
+          "providers": "Configure Docker and Linux update providers"
         }
       },
       "pair": {
@@ -35,13 +36,25 @@
       "revoke": {
         "title": "Disconnect {name}?",
         "description": "Stop accepting reports and remove this machine’s inventory device. Stop its reporter separately. Pair again with a new key to reconnect."
+      },
+      "providers": {
+        "title": "Docker and Linux providers",
+        "description": "Select existing Home Assistant update entities. Review opens the provider dialog. To also offer a confirmed install button to the owner, select trusted entities again in the last field. Leave it empty for review only. Choose providers that never reboot the host automatically.",
+        "data": {
+          "docker": "Docker updates",
+          "linux": "Linux updates",
+          "installs": "Allow direct installation for these selected entities"
+        }
       }
     },
     "error": {
       "separate": "Change one setting at a time.",
       "invalid_name": "Use a unique name of up to 48 characters. Up to 64 machines can be paired.",
       "waiting": "No pairing request received. Check the local address, clock and code.",
-      "mismatch": "Enter the verification code from the intended machine. If it differs, cancel and start again."
+      "mismatch": "Enter the verification code from the intended machine. If it differs, cancel and start again.",
+      "overlap": "Choose only one group for each update entity.",
+      "unassigned": "Assign the entity to Docker or Linux before enabling installation.",
+      "missing": "Remove missing update entities or reconnect their providers."
     },
     "abort": {
       "duplicate": "Already paired or machine list changed. Review your devices and start again.",

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.3.0b1
+
+* Groups native container and Linux updates with optional, individually confirmed owner installs. Requests version pinning and backup when supported.
+* Tracks provider progress and removes finished items from the available list on state changes. Unverified results remain distinct from success.
+* Adds cached DNF4 and pacman queries to the read-only Linux reporter. Update the integration before replacing the reporter.
+* Adds a simulated Docker install, setup guide, browser tests and Home Assistant service tests. Restart approvals are unchanged.
+
 ## 0.2.0b1
 
 * Adds local, encrypted pairing and revocation for a standalone Linux inventory reporter. Each machine has its own Home Assistant device and sensor. No remote actions are accepted by the reporter.

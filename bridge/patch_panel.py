@@ -23,6 +23,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 CONFIG = Path.home() / ".config" / "patch-panel" / "machine.json"
 APT_INDEX = Path("/var/lib/apt/lists")
+PACMAN_INDEX = Path("/var/lib/pacman/sync")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+:-]{0,119}")
 APT = (
     "/usr/bin/apt-get",
@@ -36,11 +37,20 @@ APT = (
     "upgrade",
 )
 DNF = ("/usr/bin/dnf5", "--cacheonly", "-q", "check-upgrade")
-COMMANDS = (APT, DNF)
+DNF4 = ("/usr/bin/dnf", "--cacheonly", "-q", "check-update")
+PACMAN = ("/usr/bin/pacman", "-Quq")
+MANAGERS = {APT: "apt", DNF: "dnf", DNF4: "dnf", PACMAN: "pacman"}
+COMMANDS = tuple(MANAGERS)
 FAILURES = (OSError, ValueError, InvalidToken, http.client.HTTPException)
 
 
 def parse(manager, code, output):
+    if manager == "pacman":
+        if code == 1 and not output.strip():
+            return [], None
+        names = output.splitlines()
+        if code == 0 and names and all(NAME.fullmatch(name) for name in names):
+            return names, None
     if manager == "apt" and code == 0 and (summary := re.search(r"^(\d+) upgraded,", output, re.M)):
         rows = [line.split() for line in output.splitlines() if line.startswith("Inst ")]
         names = [r[1] for r in rows if len(r) > 1]
@@ -75,7 +85,7 @@ def inventory():
     for command in COMMANDS:
         if not Path(command[0]).is_file():
             continue
-        manager = "apt" if command == APT else "dnf"
+        manager = MANAGERS[command]
         result["manager"] = manager
         if manager == "apt":
             result["reboot"] = Path("/run/reboot-required").exists()
@@ -85,12 +95,14 @@ def inventory():
                 p.stat().st_size for p in APT_INDEX.glob("*_Packages*")
             ):
                 break
+            if manager == "pacman" and not any(p.stat().st_size for p in PACMAN_INDEX.glob("*.db")):
+                break
             # Only fixed local simulations. Never pass HA data to a subprocess.
             run = subprocess.run(  # noqa: S603
                 command,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
                 cwd="/",
                 env={"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": str(Path.home())},
                 timeout=60,
@@ -99,6 +111,9 @@ def inventory():
                 errors="replace",
             )
         except (OSError, subprocess.TimeoutExpired):
+            break
+        # pacman uses exit 1 for both an empty result and query errors.
+        if manager == "pacman" and run.stderr.strip():
             break
         names, security = parse(manager, run.returncode, run.stdout)
         if names is not None:
