@@ -13,6 +13,8 @@ Intended repository **daredoole/PatchPanel**. Suggested description *Home Assist
 
 ## Releases
 
+The **Package** workflow can run a read-only build rehearsal on main. It calls CI, checks the installed and rebuilt artifacts match, and retains the files for seven days. [Rehearsal instructions](../RELEASING.md#rehearse-a-build) explain the difference between this artifact and a release.
+
 The release workflow uses the reviewed tag commit and rejects commits outside main. It reruns CI, Validate and Security, verifies the version, packages only the integration and creates a **draft** GitHub release with checksums and build attestations in the public upstream repo. A human publishes the release. Publication triggers the sample site. See [release checks](../RELEASING.md).
 
 On forks or private repositories, review GitHub feature availability before enabling code scanning or importing the public status requirements. Keep the draft private until the maintenance and security review is complete.
