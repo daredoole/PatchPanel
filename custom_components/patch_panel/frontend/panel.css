@@ -264,6 +264,31 @@ details + details {
 .hint .actions {
   margin-top: 10px;
 }
+.machine-search,
+.machine-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.machine-search {
+  margin: 6px 0 16px;
+  gap: 12px;
+}
+.machine-search input {
+  min-width: 0;
+  flex: 1 1 250px;
+}
+.machine-filters button {
+  font-size: 13px;
+  padding: 9px 11px;
+  border-radius: 18px;
+}
+.machine-filters button.active {
+  color: var(--blue);
+  background: #318cff24;
+  border-color: #539aff85;
+}
 .row input[type="search"] {
   flex: 1 1 150px;
   min-width: 0;

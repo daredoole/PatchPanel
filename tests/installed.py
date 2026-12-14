@@ -66,7 +66,7 @@ async def verify_panel(hass, path, version, url):
         panels = connection.send_message.call_args.args[0]["result"]
         assert (PANEL in panels) == admin
     config = panels[PANEL]["config"]
-    assert config["controls"] is False and not config.get("sources")
+    assert config["controls"] is (path.name == "opted-in") and not config.get("sources")
     module = config["_panel_custom"]["module_url"]
     assert module == f"/patch_panel_static/panel.js?v={version}"
     async with (
@@ -80,11 +80,13 @@ async def verify_panel(hass, path, version, url):
         )
 
 
-async def check(phase, version):
+async def check(phase, version, mode=None):
     scratch = Path.cwd()
     assert sys.flags.isolated and scratch == Path.home() and scratch.name.startswith(".installed.")
     assert phase in ("clean", "baseline", "upgrade")
-    path = scratch / ("clean" if phase == "clean" else "upgrade")
+    assert mode in (None, "opted-in")
+    opted_in = mode == "opted-in"
+    path = scratch / ("opted-in" if opted_in else "clean" if phase == "clean" else "upgrade")
     credentials = path / "reporter.json"
     port_file = path / "test-port"
     if phase == "upgrade":
@@ -135,7 +137,9 @@ async def check(phase, version):
             assert not entries.async_entries(DOMAIN)
             start = await entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
             assert start["data_schema"]({}) == {"controls": False}
-            await entries.flow.async_configure(start["flow_id"], {})
+            await entries.flow.async_configure(
+                start["flow_id"], {"controls": True} if opted_in else {}
+            )
             await hass.async_block_till_done()
         (entry,) = entries.async_entries(DOMAIN)
         assert entry.state == ConfigEntryState.LOADED

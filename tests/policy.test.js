@@ -65,6 +65,26 @@ test("only the connected owner can request actions with explicit opt-in", () => 
   assert(!permitted(h, true, "refresh", t));
   assert.equal(calls.length, 0);
 });
+test("a cached report cannot authorize requests during a bridge or helper outage", () => {
+  const { h, a, states, calls } = fixture();
+  for (const state of ["unavailable", "unknown"]) {
+    states[SENSOR].state = state;
+    for (const key of ["refresh", "7", "restart_7", "plan"])
+      assert.throws(() => dispatch(h, true, { key, plan }, t));
+  }
+  states[SENSOR].state = "2";
+  states[PLAN].state = "unavailable";
+  assert.throws(() => dispatch(h, true, { key: "plan", plan }, t));
+  states[PREFIX + "7"].state = "unavailable";
+  assert(!permitted(h, true, "7", t));
+  states[PREFIX + "7"].state = "unknown";
+  assert(permitted(h, true, "7", t));
+  Object.assign(a, { pending: "7", expires: t + 20 });
+  states[PREFIX + "confirm"].state = "unavailable";
+  const req = { key: "7", confirm: true, expires: a.expires, checked: a.checked };
+  assert.throws(() => dispatch(h, true, req, t));
+  assert.deepEqual(calls, []);
+});
 test("restrict the target set even when supplied data is inconsistent", () => {
   const { h, a, host, calls, states } = fixture();
   for (const key of [
@@ -262,6 +282,7 @@ test("Only explicitly enabled, ready providers can request a single installation
   h.states[id].attributes = attributes;
   for (const platform of [
     "hacs",
+    "marketplace",
     "hassio",
     "homeassistant",
     "homeassistant_core",

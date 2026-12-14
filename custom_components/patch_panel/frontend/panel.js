@@ -7,11 +7,12 @@ import {
   capabilities,
   isHost,
   permitted,
+  report,
   ready,
   validPlan,
   dispatch,
   intervals,
-} from "./policy.js?v=0.3.0b1";
+} from "./policy.js?v=0.3.0b2";
 
 const now = () => Date.now() / 1000;
 const text = (v) => (["string", "number"].includes(typeof v) ? String(v).slice(0, 512) : "—");
@@ -52,6 +53,13 @@ const job = (k) =>
       ? "Install packages on guest " + k
       : "Update " + k;
 const limit = 60;
+const machineFilters = {
+  All: () => true,
+  Packages: (g) => g.count > 0,
+  Security: (g) => g.security > 0 || g.held_security > 0,
+  Held: (g) => g.held_count > 0 || array(g.held).length > 0,
+  Restarts: (g) => g.reboot === true,
+};
 
 class PatchPanel extends HTMLElement {
   constructor() {
@@ -59,11 +67,13 @@ class PatchPanel extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const css = el("link");
     css.rel = "stylesheet";
-    css.href = new URL("./panel.css?v=0.3.0b1", import.meta.url).href;
+    css.href = new URL("./panel.css?v=0.3.0b2", import.meta.url).href;
     this.main = el("main");
     this.dialog = el("dialog");
     root.append(css, this.main, this.dialog);
     this.query = "";
+    this.machineFilter = "All";
+    this.machineQuery = "";
     this.count = limit;
     this.dialog.onclose = () => {
       if (!this.dialog.open && this.batch?.phase === "review" && !this.sending && !this.waiting)
@@ -77,7 +87,8 @@ class PatchPanel extends HTMLElement {
   }
   connectedCallback() {
     this.clock = setInterval(() => {
-      if ((this.nativeJob || this.bridge || this.tab === "Inventory") && this.isConnected) this.draw();
+      if ((this.nativeJob || this.bridge || this.tab === "Inventory") && this.isConnected)
+        this.draw();
     }, 30000);
     this.draw();
   }
@@ -143,11 +154,14 @@ class PatchPanel extends HTMLElement {
     this.draw();
   }
   get bridge() {
-    return this.h?.states[SENSOR]?.attributes;
+    return this.h && report(this.h.states);
   }
   get enabled() {
     return (
-      !this.nativeJob && this.controls === true && this.isConnected && this.h?.user?.is_admin === true
+      !this.nativeJob &&
+      this.controls === true &&
+      this.isConnected &&
+      this.h?.user?.is_admin === true
     );
   }
   get open() {
@@ -342,7 +356,11 @@ class PatchPanel extends HTMLElement {
     if (this.batch) {
       if (request.key === "cancel") this.endRestarts();
       else if (request.confirm) {
-        if (this.batch.phase !== "review" || !this.validRestart() || this.batch.key !== request.key) {
+        if (
+          this.batch.phase !== "review" ||
+          !this.validRestart() ||
+          this.batch.key !== request.key
+        ) {
           this.endRestarts();
           this.draw();
           return;
@@ -504,7 +522,8 @@ class PatchPanel extends HTMLElement {
         d = state.attributes,
         offer = this.offer(id);
       const status = d.in_progress
-        ? "Installing" + (Number.isFinite(d.update_percentage) ? " " + d.update_percentage + "%" : "")
+        ? "Installing" +
+          (Number.isFinite(d.update_percentage) ? " " + d.update_percentage + "%" : "")
         : this.nativeJob?.id === id
           ? "Verifying"
           : d.skipped_version
@@ -537,7 +556,11 @@ class PatchPanel extends HTMLElement {
     }
     if (!items.length)
       list.append(
-        el("div", "empty", !native.length ? "No update entities discovered." : "No matching updates."),
+        el(
+          "div",
+          "empty",
+          !native.length ? "No update entities discovered." : "No matching updates.",
+        ),
       );
     area.append(list);
     if (items.length > this.count)
@@ -663,6 +686,7 @@ class PatchPanel extends HTMLElement {
             : "Settings changed. Check the current schedule.";
         this.waiting = null;
       } else if (
+        a &&
         r.key !== "plan" &&
         (a?.busy ||
           (!r.confirm && pending === r.key) ||
@@ -765,6 +789,16 @@ class PatchPanel extends HTMLElement {
               ),
             );
         }
+    }
+    if (!hosts.length && ["Machines", "Activity", "Automatic Updates"].includes(view)) {
+      if (this.dialog.open) this.dialog.close();
+      const status = el(
+        "div",
+        "hint",
+        "Machine report unavailable. Waiting for the bridge to reconnect.",
+      );
+      status.setAttribute("role", "status");
+      area.append(status);
     }
     if (view === "Inventory") {
       const setup = el("a", "setup", "Configure pairing");
@@ -871,7 +905,10 @@ class PatchPanel extends HTMLElement {
       if (list.length && !this.batch && !a.pending)
         area.append(
           row(
-            body("Restart required", list.length + " eligible · Confirm each restart"),
+            body(
+              "Restart required",
+              list.length + " eligible across all machines · Confirm each restart",
+            ),
             btn(
               "Restart All",
               () => this.previewRestarts(list, hosts, a.checked),
@@ -880,8 +917,34 @@ class PatchPanel extends HTMLElement {
             ),
           ),
         );
+      const search = input("search", "Find machine by name or ID", this.machineQuery, (v) => {
+        this.machineQuery = v;
+        this.draw();
+      });
+      const filters = el("div", "machine-filters");
+      filters.setAttribute("role", "group");
+      filters.setAttribute("aria-label", "Filter machines");
+      const query = this.machineQuery.trim().toLowerCase();
+      const matches = hosts.filter((g) => (g.name + " " + g.id).toLowerCase().includes(query));
+      for (const [name, include] of Object.entries(machineFilters)) {
+        const selected = this.machineFilter === name;
+        const button = btn(
+          name + " · " + matches.filter(include).length,
+          () => {
+            this.machineFilter = name;
+            this.draw();
+            this.main
+              .querySelector('.machine-filters [aria-pressed="true"]')
+              .focus({ preventScroll: true });
+          },
+          selected ? "active" : "",
+        );
+        button.setAttribute("aria-pressed", String(selected));
+        filters.append(button);
+      }
+      area.append(el("div", "machine-search", search, filters));
       const section = el("section");
-      for (const g of hosts) {
+      for (const g of matches.filter(machineFilters[this.machineFilter])) {
         const k = String(g.id),
           pkg = states["sensor.homelab_packages_" + k]?.attributes,
           held = array(g.held);
@@ -904,7 +967,9 @@ class PatchPanel extends HTMLElement {
         if (held.length)
           box.append(
             el("p", "", "Held by package policy · " + held.slice(0, 150).map(text).join(", ")),
-            note(text(g.held_security ?? 0) + " held from security repositories. Review separately."),
+            note(
+              text(g.held_security ?? 0) + " held from security repositories. Review separately.",
+            ),
           );
         if (pkg && pkg.checked === a.checked && g.count > 0)
           box.append(
@@ -932,6 +997,11 @@ class PatchPanel extends HTMLElement {
         details.append(box);
         section.append(details);
       }
+      if (!section.childElementCount) {
+        const empty = el("div", "empty", "No machines match these filters.");
+        empty.setAttribute("role", "status");
+        section.append(empty);
+      }
       area.append(section);
       if (array(a.npm?.tools).length) {
         area.append(el("h3", "", "Command-line tools"));
@@ -946,7 +1016,10 @@ class PatchPanel extends HTMLElement {
       this.providers(area, "docker", native);
       if (hosts.length || states["sensor.homelab_images"]) {
         const list = el("section");
-        for (const item of array(states["sensor.homelab_images"]?.attributes.containers).slice(0, 150))
+        for (const item of array(states["sensor.homelab_images"]?.attributes.containers).slice(
+          0,
+          150,
+        ))
           list.append(
             row(
               body(text(item?.[1]), "Guest " + text(item?.[0]) + " · " + text(item?.[2])),
@@ -964,7 +1037,10 @@ class PatchPanel extends HTMLElement {
         );
       }
     } else if (view === "Activity") {
-      const list = el("section", row(body("Bridge status", text(a.message) + " · " + fmt(a.heartbeat))));
+      const list = el(
+        "section",
+        row(body("Bridge status", text(a.message) + " · " + fmt(a.heartbeat))),
+      );
       for (const item of array(a.history).slice(0, 30))
         list.append(row(body(text(item?.job), text(item?.status)), note(fmt(item?.time))));
       area.append(list);
@@ -990,7 +1066,7 @@ class PatchPanel extends HTMLElement {
     const states = this.h.states,
       data = a.schedule,
       p = data?.plan;
-    if (!states[PLAN] || !validPlan(p, states, hosts)) {
+    if (!states[PLAN] || states[PLAN].state === "unavailable" || !validPlan(p, states, hosts)) {
       area.append(
         el(
           "p",
@@ -1018,7 +1094,8 @@ class PatchPanel extends HTMLElement {
         note(data.notice || ""),
       ),
     );
-    if (changed) area.append(el("p", "", "Settings changed elsewhere. Discard this draft to continue."));
+    if (changed)
+      area.append(el("p", "", "Settings changed elsewhere. Discard this draft to continue."));
     const field = el("fieldset");
     field.disabled = !!(!this.open || a.pending || this.waiting || changed);
     const select = el("select");
@@ -1029,7 +1106,11 @@ class PatchPanel extends HTMLElement {
       d.c = Number(select.value);
     };
     field.append(
-      el("section", "", row(body("Check for updates", "Package inventory and image reports"), select)),
+      el(
+        "section",
+        "",
+        row(body("Check for updates", "Package inventory and image reports"), select),
+      ),
     );
     for (const kind of ["u", "r"]) {
       const restart = kind === "r",
@@ -1099,7 +1180,9 @@ class PatchPanel extends HTMLElement {
                 ),
               ),
             ),
-            note("An earlier end time means the following day. Running jobs can finish after closing."),
+            note(
+              "An earlier end time means the following day. Running jobs can finish after closing.",
+            ),
             targets,
           ),
         );
@@ -1134,7 +1217,9 @@ class PatchPanel extends HTMLElement {
               end +
               (end < start ? " next day" : "") +
               " · " +
-              ids.map((id) => hosts.find((g) => String(g.id) === id).name + " (" + id + ")").join(", ")
+              ids
+                .map((id) => hosts.find((g) => String(g.id) === id).name + " (" + id + ")")
+                .join(", ")
             : "Off";
         this.show(
           "Save schedule?",

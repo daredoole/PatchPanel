@@ -59,7 +59,7 @@ jobs:
       - run: uv venv .current && uv pip install --python .current/bin/python homeassistant==2026.12.2 home-assistant-frontend==20261125.5 aiogithubapi==26.0.0
       - run: PYTHONPATH=. .current/bin/python tests/current.py
       - run: .current/bin/python tools/build.py && PYTHONPATH=. .current/bin/python tests/marketplace.py
-      - name: Verify fresh install and upgrade from 0.2
+      - name: Verify fresh install and upgrades with bridge controls off and on
         id: installed
         shell: bash
         run: |

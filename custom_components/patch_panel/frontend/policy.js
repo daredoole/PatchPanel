@@ -58,8 +58,19 @@ export function validPlan(plan, states, hosts) {
   return JSON.stringify(plan).length <= 255;
 }
 
+export function report(states) {
+  const sensor = states[SENSOR];
+  if (sensor?.state === "unavailable" || sensor?.state === "unknown") return;
+  return sensor?.attributes;
+}
+
+function usable(entity) {
+  // A button is "unknown" until its first press.
+  return !!entity && entity.state !== "unavailable";
+}
+
 export function ready(h, enabled, now) {
-  const a = h.states[SENSOR]?.attributes;
+  const a = report(h.states);
   return (
     enabled === true &&
     h.user?.is_owner === true &&
@@ -73,7 +84,8 @@ export function ready(h, enabled, now) {
 }
 
 export function permitted(h, enabled, key, now) {
-  if (!ready(h, enabled, now) || typeof key !== "string" || !h.states[PREFIX + key]) return false;
+  if (!ready(h, enabled, now) || typeof key !== "string" || !usable(h.states[PREFIX + key]))
+    return false;
   const a = h.states[SENSOR].attributes;
   if (key === "cancel") return Boolean(a.pending);
   if (key === "refresh") return !a.pending;
@@ -103,7 +115,7 @@ export function dispatch(h, enabled, request, now) {
   if (key === "plan") {
     if (
       a.pending ||
-      !h.states[PLAN] ||
+      !usable(h.states[PLAN]) ||
       !validPlan(request.plan, h.states, a.hosts) ||
       request.plan.v !== a.schedule?.plan?.v + 1 ||
       (a.failed !== false && request.plan.u[0])
@@ -120,7 +132,7 @@ export function dispatch(h, enabled, request, now) {
     if (
       key === "cancel" ||
       key === "refresh" ||
-      !h.states[PREFIX + "confirm"] ||
+      !usable(h.states[PREFIX + "confirm"]) ||
       a.pending !== key ||
       request.expires !== a.expires ||
       !Number.isFinite(a.expires) ||
@@ -150,9 +162,14 @@ export function providerOffer(h, groups, id, idle) {
     !(groups.docker.has(id) || groups.linux.has(id)) ||
     !/^update\.[a-z0-9_]+$/.test(id) ||
     !provider?.platform ||
-    ["hassio", "homeassistant", "hacs", "homeassistant_os", "homeassistant_core"].includes(
-      provider.platform,
-    ) ||
+    [
+      "hassio",
+      "homeassistant",
+      "hacs",
+      "marketplace",
+      "homeassistant_os",
+      "homeassistant_core",
+    ].includes(provider.platform) ||
     state?.state !== "on" ||
     d.device_class === "firmware" ||
     d.in_progress ||
@@ -162,7 +179,10 @@ export function providerOffer(h, groups, id, idle) {
     !(d.supported_features & 1) ||
     ![d.installed_version, d.latest_version].every(
       (v) =>
-        typeof v === "string" && v.trim() && v.length <= 120 && !["unknown", "unavailable"].includes(v),
+        typeof v === "string" &&
+        v.trim() &&
+        v.length <= 120 &&
+        !["unknown", "unavailable"].includes(v),
     ) ||
     d.installed_version === d.latest_version
   )
