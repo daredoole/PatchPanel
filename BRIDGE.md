@@ -12,6 +12,8 @@ Keep the bridge busy until the post-install inventory completes. Use the same pa
 
 ## Requests
 
+Restart All uses the same single-guest helpers and never confirms a reboot automatically. Advertise only eligible guests, excluding the bridge itself. For each confirmed restart publish `busy: true` and `active: "restart_<id>"`, then optionally `active: "refresh"` while checking inventory. Finish with a newer check time, the running guest reporting `reboot: false` and the newest history entry first, with `job` equal to `Restart <id>`, `code` equal to `OK` after health checks, and `time` in Unix seconds. Missing or inconsistent evidence stops the queue.
+
 Only owner-authenticated helper changes may be accepted. Use preprovisioned `input_button.lab_patch_<key>` helpers. Keys are a decimal guest ID for package selection, `restart_<id>` for a manual restart selection, `immich` and `scrypted` for compatible app-specific maintenance, or refresh, confirm and cancel. A selection never installs or reboots. Restrict a subsequent direct confirmation to the same owner, target and operation for at most 180 seconds. Invalidate stale, ambiguous, restored, indirect and previously consumed events. Persist consumed requests before work. Reject unexpected identities, privileges, offline guests and concurrent jobs. Never treat any entity as command text.
 
 The optional `input_text.lab_update_schedule` accepts up to 255 characters of compact JSON. An example with all writes disabled follows.

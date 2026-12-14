@@ -305,6 +305,162 @@ try {
   });
   assert.equal(await page.locator("button").count(), 0);
   assert.equal(await page.evaluate(() => calls.length), 8);
+  await page.evaluate(() => {
+    card.tab = "Machines";
+    card.message = "";
+    card.waiting = null;
+  });
+  // Restart All only selects the next guest. Every confirm must follow a user click.
+  await page.evaluate(
+    ([first, second]) => {
+      window.starts = [];
+      window.t = Math.floor(Date.now() / 1000) - 70;
+      const hosts = [first, second, 99, 98, 97, 96, 95].map((id, i) => ({
+        id,
+        kind: "lxc",
+        name: "Machine " + id,
+        reboot: i !== 6,
+        status: i === 2 ? "stopped" : "running",
+        policy: i === 3 ? "audit_only" : "apply",
+        count: 0,
+        security: 0,
+      }));
+      const keys = [first, second, 99, 98, 97, 95].map((id) => "restart_" + id);
+      const states = {};
+      for (const key of [...keys.filter((k) => k !== "restart_97"), "restart_96", "confirm", "cancel"])
+        states["input_button.lab_patch_" + key] = {
+          entity_id: "input_button.lab_patch_" + key,
+          state: "unknown",
+        };
+      window.pushReport = (diff = {}) => {
+        Object.assign(window.current, diff);
+        states["sensor.homelab_updates"] = {
+          entity_id: "sensor.homelab_updates",
+          state: "0",
+          attributes: { ...current },
+        };
+        card.hass = {
+          states: { ...states },
+          user: { is_owner: true, is_admin: true },
+          connected: true,
+          callService: async (d, s, v) =>
+            starts.push(v.entity_id.replace("input_button.lab_patch_", "")),
+        };
+      };
+      window.resetReport = () => {
+        window.current = {
+          hosts: structuredClone(hosts),
+          heartbeat: t,
+          checked: t,
+          max_age: 3600,
+          active: "",
+          busy: false,
+          history: [],
+          allowed: keys,
+          failed: false,
+          pending: "",
+          expires: 0,
+        };
+        starts.length = 0;
+        pushReport();
+      };
+      resetReport();
+    },
+    [7, 8],
+  );
+  const reportStep = (diff) => page.evaluate((d) => pushReport(d), diff);
+  const queueCalls = () => page.evaluate(() => starts.slice());
+  const selectAll = async () => {
+    await click("Restart All");
+    assert.match(await page.locator("dialog").textContent(), /Excluded/);
+    await click("Review first");
+  };
+  const pendingStep = async (id) =>
+    page.evaluate((id) => pushReport({ pending: "restart_" + id, expires: t + 180 }), id);
+  const runningStep = async (id) => {
+    await pendingStep(id);
+    await click("Restart now");
+    await reportStep({ pending: "", busy: true, active: "restart_" + id });
+    await reportStep({ active: "refresh" });
+  };
+  const finishStep = async (id, code = "OK", flag = false) =>
+    page.evaluate(
+      ([id, code, flag]) => {
+        const checked = current.checked + 5;
+        pushReport({
+          busy: false,
+          active: "",
+          checked,
+          history: [{ job: "Restart " + id, time: checked - 1, code }],
+          hosts: current.hosts.map((g) => (g.id === id ? { ...g, reboot: flag } : g)),
+        });
+      },
+      [id, code, flag],
+    );
+  const resetQueue = () => page.evaluate(() => resetReport());
+  await click("Restart All");
+  await reportStep({ failed: true });
+  await click("Review first");
+  assert.deepEqual(await queueCalls(), []);
+  await resetQueue();
+  await selectAll();
+  assert.deepEqual(await queueCalls(), ["restart_7"]);
+  await runningStep(7);
+  assert.deepEqual(await queueCalls(), ["restart_7", "confirm"]);
+  await finishStep(7);
+  assert.deepEqual(await queueCalls(), ["restart_7", "confirm", "restart_8"]);
+  await runningStep(8);
+  await finishStep(8);
+  assert.deepEqual(await queueCalls(), ["restart_7", "confirm", "restart_8", "confirm"]);
+  await page.getByText("All queued restarts verified.", { exact: false }).first().waitFor();
+  await click("Dismiss");
+  for (const [code, flag] of [
+    ["FAILED", false],
+    ["OK", true],
+  ]) {
+    await resetQueue();
+    await selectAll();
+    await runningStep(7);
+    await finishStep(7, code, flag);
+    assert.deepEqual(await queueCalls(), ["restart_7", "confirm"]);
+    assert.equal(await page.evaluate(() => !!card.batch), false);
+  }
+  await resetQueue();
+  await selectAll();
+  await pendingStep(7);
+  await click("Cancel");
+  await page.waitForFunction(() => starts.at(-1) === "cancel");
+  await reportStep({ pending: "" });
+  assert.deepEqual(await queueCalls(), ["restart_7", "cancel"]);
+  await resetQueue();
+  await selectAll();
+  await pendingStep(7);
+  await reportStep({ allowed: [] });
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  assert.deepEqual(await queueCalls(), ["restart_7"]);
+  await resetQueue();
+  await selectAll();
+  await runningStep(7);
+  await click("Stop queue");
+  await finishStep(7);
+  assert.deepEqual(await queueCalls(), ["restart_7", "confirm"]);
+  await resetQueue();
+  await selectAll();
+  await runningStep(7);
+  await reportStep({ allowed: ["restart_7"] });
+  await finishStep(7);
+  assert.deepEqual(await queueCalls(), ["restart_7", "confirm"]);
+  assert.equal(await page.evaluate(() => !!card.batch), false);
+  await resetQueue();
+  await selectAll();
+  await pendingStep(7);
+  await page.evaluate(() => {
+    const h = card.h;
+    card.hass = { ...h, connected: false };
+  });
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  assert.deepEqual(await queueCalls(), ["restart_7"]);
+  console.log("Restart queue checks passed");
   await page.evaluate(() => card.remove());
   assert.deepEqual(errors, []);
   assert.deepEqual(outbound, []);

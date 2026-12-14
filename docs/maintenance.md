@@ -21,6 +21,12 @@ Keep **Machines** open to watch the report change after installation. Completed 
 
 **Cancel** closes the review dialog. **Cancel request** clears the pending selection at the bridge. Neither button reverses a job that has already started.
 
+## Restart all guests that need it
+
+On **Machines**, choose **Restart All** to preview the eligible running guests and any exclusions. Select **Review first**, check the guest name and ID, then choose **Restart now**. Each guest gets its own confirmation. Keep the panel open while the bridge checks health and refreshes the inventory. Only a verified restart with a cleared restart flag advances to the next guest.
+
+**Cancel** or **Stop queue** ends the sequence. A restart already underway will finish. If a check fails, the target changes or the panel loses its connection, check **Activity** and refresh the inventory before trying again. Guests that first appear after the preview need a new review.
+
 ## Schedule an installation window
 
 In **Automatic Updates**, set the check interval first. Choose 1, 3, 6, 12 or 24 hours, or **Off**. The check interval, automatic installs and restart reminders are three separate settings.

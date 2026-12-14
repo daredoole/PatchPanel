@@ -61,6 +61,8 @@ class PatchPanel extends HTMLElement {
     this.query = "";
     this.count = limit;
     this.dialog.onclose = () => {
+      if (!this.dialog.open && this.batch?.phase === "review" && !this.sending && !this.waiting)
+        this.send({ key: "cancel" });
       if (!this.dialog.open) this.dialog.replaceChildren();
       this.draw();
     };
@@ -75,6 +77,7 @@ class PatchPanel extends HTMLElement {
     this.draw();
   }
   disconnectedCallback() {
+    this.batch = null;
     clearInterval(this.clock);
     clearTimeout(this.timer);
     this.timer = null;
@@ -158,8 +161,175 @@ class PatchPanel extends HTMLElement {
     this.dialog.setAttribute("aria-label", title);
     this.dialog.showModal();
   }
+  restartList() {
+    const a = this.bridge,
+      at = now();
+    const usable = (key) => {
+      const helper = this.h.states["input_button.lab_patch_" + key];
+      return helper && helper.state !== "unavailable";
+    };
+    if (!usable("confirm") || !usable("cancel") || !ready(this.h, this.enabled, at)) return [];
+    return array(a.hosts)
+      .filter(
+        (g) =>
+          isHost(g) &&
+          g.reboot === true &&
+          usable("restart_" + g.id) &&
+          permitted(this.h, this.enabled, "restart_" + g.id, at),
+      )
+      .map(({ id, name, kind }) => ({ id, name, kind }));
+  }
+  startRestarts(list, checked) {
+    if (
+      this.batch ||
+      this.waiting ||
+      this.sending ||
+      this.bridge?.pending ||
+      !list?.length ||
+      this.bridge?.checked !== checked ||
+      JSON.stringify(list) !== JSON.stringify(this.restartList())
+    ) {
+      this.batchMessage = "Inventory changed. Review the restart list again.";
+      this.draw();
+      return;
+    }
+    this.batchMessage = "";
+    this.batch = { list, index: 0 };
+    this.selectRestart();
+  }
+  selectRestart() {
+    const q = this.batch,
+      a = this.bridge,
+      g = q.list[q.index];
+    if (
+      !this.restartList().some((v) => v.id === g.id && v.kind === g.kind && v.name === g.name) ||
+      a.pending ||
+      this.waiting ||
+      this.sending ||
+      document.hidden
+    ) {
+      this.endRestarts();
+      return;
+    }
+    q.key = "restart_" + g.id;
+    q.checked = a.checked;
+    q.previous = a.history?.[0]?.time || 0;
+    q.phase = "select";
+    this.send({ key: q.key });
+  }
+  endRestarts(done = false) {
+    this.batch = null;
+    this.batchMessage = done
+      ? "All queued restarts verified."
+      : "Restart queue stopped. Review the latest report and Activity.";
+    if (this.dialog.open) this.dialog.close();
+  }
+  validRestart() {
+    const q = this.batch,
+      a = this.bridge,
+      g = q.list[q.index],
+      now = Date.now() / 1000;
+    return (
+      this.restartList().some((v) => v.id === g.id && v.kind === g.kind && v.name === g.name) &&
+      a.checked === q.checked &&
+      a.pending === q.key &&
+      Number.isFinite(a.expires) &&
+      a.expires > now &&
+      a.expires <= now + 180 &&
+      a.expires === q.expires
+    );
+  }
+  trackRestarts() {
+    const q = this.batch,
+      a = this.bridge;
+    if (!q) return;
+    if (
+      !(this.enabled && this.h.user?.is_owner === true) ||
+      this.h.connected === false ||
+      !a ||
+      a.failed ||
+      a.heartbeat < Date.now() / 1000 - 380
+    )
+      return this.endRestarts();
+    if (this.sending || this.waiting) return;
+    if (q.phase === "select") {
+      q.expires = a.expires;
+      q.phase = "review";
+      if (!this.validRestart()) return this.endRestarts();
+      this.showRestartStep(q);
+    } else if (q.phase === "review") {
+      if (!this.validRestart()) this.endRestarts();
+    } else if (a.busy) {
+      if (a.active !== q.key && a.active !== "refresh") return this.endRestarts();
+      if (a.active === q.key) q.phase = "running";
+    } else {
+      const last = a.history?.[0],
+        g = q.list[q.index];
+      const rows = array(a.hosts).filter((v) => v?.id === g.id);
+      if (
+        q.phase !== "running" ||
+        a.pending ||
+        !(a.checked > q.checked) ||
+        last?.job !== "Restart " + g.id ||
+        last.code !== "OK" ||
+        !Number.isSafeInteger(last.time) ||
+        last.time <= q.previous ||
+        last.time < q.checked ||
+        last.time > a.checked ||
+        rows.length !== 1 ||
+        rows[0].name !== g.name ||
+        rows[0].kind !== g.kind ||
+        rows[0].status !== "running" ||
+        rows[0].reboot !== false
+      )
+        return this.endRestarts();
+      if (++q.index === q.list.length) return this.endRestarts(true);
+      this.selectRestart();
+    }
+  }
+
+  showRestartStep(q) {
+    const g = q.list[q.index];
+    this.show(
+      "Restart " + g.name + " · " + g.id,
+      [
+        "Restart " +
+          (q.index + 1) +
+          " of " +
+          q.list.length +
+          ". Services on this guest will disconnect. Cancel stops the queue.",
+      ],
+      "Restart now",
+      () => this.send({ key: q.key, checked: q.checked, expires: q.expires, confirm: true }),
+      true,
+    );
+  }
+  previewRestarts(list, hosts, checked) {
+    const skipped = hosts.filter((g) => g.reboot === true && !list.some((v) => v.id === g.id));
+    this.show(
+      "Restart All",
+      [
+        "Confirm each restart separately. The next guest waits for health checks and a fresh report.",
+        ...list.map((g, i) => i + 1 + ". " + g.name + " · " + g.id),
+        ...skipped.map((g) => "Excluded · " + g.name + " · " + g.id),
+      ],
+      "Review first",
+      () => this.startRestarts(list, checked),
+    );
+  }
   async send(request) {
     if (this.sending || this.waiting) return;
+    if (this.batch) {
+      if (request.key === "cancel") this.endRestarts();
+      else if (request.confirm) {
+        if (this.batch.phase !== "review" || !this.validRestart() || this.batch.key !== request.key) {
+          this.endRestarts();
+          this.draw();
+          return;
+        }
+        this.batch.phase = "confirmed";
+      } else if (this.batch.phase !== "select" || this.batch.key !== request.key) return;
+    }
     this.sending = true;
     this.message = "";
     try {
@@ -171,6 +341,7 @@ class PatchPanel extends HTMLElement {
       this.until = now() + 35;
       if (request.key === "plan") this.draft = null;
     } catch (e) {
+      if (this.batch) this.endRestarts();
       this.message = e.message || "Request failed. Check the bridge before retrying.";
     } finally {
       this.sending = false;
@@ -180,6 +351,7 @@ class PatchPanel extends HTMLElement {
   draw() {
     if (!this.isConnected || !this.h) return;
     if (!this.h.user?.is_admin) {
+      this.batch = null;
       this.dialog.close();
       this.dialog.replaceChildren();
       this.draft = null;
@@ -276,6 +448,32 @@ class PatchPanel extends HTMLElement {
         this.waiting = null;
       }
     }
+    this.trackRestarts();
+    if (this.batch) {
+      const q = this.batch;
+      area.append(
+        row(
+          body("Restart " + (q.index + 1) + " of " + q.list.length, q.list[q.index].name),
+          btn("Stop queue", () => {
+            if (this.bridge?.pending === q.key && this.open && !this.waiting)
+              this.send({ key: "cancel" });
+            else {
+              this.endRestarts();
+              this.draw();
+            }
+          }),
+        ),
+      );
+    } else if (this.batchMessage)
+      area.append(
+        row(
+          note(this.batchMessage),
+          btn("Dismiss", () => {
+            this.batchMessage = "";
+            this.draw();
+          }),
+        ),
+      );
     if (this.message) area.append(el("div", "hint", this.message));
     if (hosts.length) {
       if (!this.enabled || !this.h.user.is_owner)
@@ -418,6 +616,19 @@ class PatchPanel extends HTMLElement {
           this.action("refresh", "Refresh"),
         ),
       );
+      const list = this.restartList();
+      if (list.length && !this.batch && !a.pending)
+        area.append(
+          row(
+            body("Restart required", list.length + " eligible · Confirm each restart"),
+            btn(
+              "Restart All",
+              () => this.previewRestarts(list, hosts, a.checked),
+              "primary",
+              !!this.waiting || this.sending,
+            ),
+          ),
+        );
       const section = el("section");
       for (const g of hosts) {
         const k = String(g.id),
