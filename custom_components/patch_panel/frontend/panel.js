@@ -7,12 +7,13 @@ import {
   capabilities,
   isHost,
   permitted,
+  protectedTarget,
   report,
   ready,
   validPlan,
   dispatch,
   intervals,
-} from "./policy.js?v=0.4.0b1";
+} from "./policy.js?v=0.5.0b1";
 
 const now = () => Date.now() / 1000;
 const text = (v) => (["string", "number"].includes(typeof v) ? String(v).slice(0, 512) : "—");
@@ -45,6 +46,74 @@ function input(type, label, value, edit) {
   return i;
 }
 const fmt = (t) => (Number.isFinite(t) && t > 0 ? new Date(t * 1000).toLocaleString() : "Unknown");
+function safetyDetails(g) {
+  const s = g.safety;
+  const issues = [];
+  if (s?.connected !== true) issues.push("Connection unverified");
+  if (s?.dependencies !== true) issues.push("Check package dependencies");
+  if (s?.services !== true) issues.push("Check system services");
+  if (s?.containers !== true) issues.push("Check containers");
+  const space = Number.isInteger(s?.free_pct) ? text(s.free_pct) + "% free" : "Space unknown";
+  return el(
+    "div",
+    "pad",
+    body("Recovery point", s?.backup_at ? fmt(s.backup_at) : "No recent backup confirmed"),
+    body(
+      "Preflight · " + space,
+      issues.join(" · ") || "Connected · Dependencies, services and containers passed",
+    ),
+    note(
+      "Installs require 15% free space and a backup less than 24 hours old. The bridge checks again before installing.",
+    ),
+  );
+}
+function protectionSummary(a, hosts) {
+  const targets = hosts.filter((g) => g.status === "running" && g.id && g.policy === "apply");
+  const passed = targets.filter((g) => protectedTarget(a, String(g.id), now())).length;
+  return row(
+    tile("shield"),
+    body(
+      "Safety & recovery",
+      a.protection?.v !== 1
+        ? "Unknown protection policy · Installs blocked"
+        : a.protection.online !== true
+          ? "Backup storage offline · Manual and scheduled installs blocked"
+          : passed +
+            " of " +
+            targets.length +
+            " passed preflight · Backups required within 24 hours",
+    ),
+  );
+}
+function activityEntry(item) {
+  const meta = [fmt(item?.time)];
+  if (Number.isSafeInteger(item?.duration)) meta.push(text(item.duration) + "s");
+  if (item?.backup_at) meta.push("Backup " + fmt(item.backup_at));
+  const recovery = {
+    BLOCKED:
+      "No install started. Check the guest’s recovery point, disk and services in Machines. Refresh after fixing the issue.",
+    RESTORED:
+      "The previous image was restored. Verify the application and its data before scheduling another update.",
+    EXPIRED: "No automatic install started. Check the maintenance window and refresh inventory.",
+    RECOVERY:
+      "Image recovery failed. Keep automatic installs paused. Check the application log and verify a backup before a manual restore.",
+    INTERRUPTED:
+      "The bridge stopped mid-job. Check the guest and its logs before retrying. A change may have completed.",
+    PENDING: "Review pending configuration changes before trying again.",
+  };
+  const box = el("div", "", body(text(item?.job), text(item?.status)), note(meta.join(" · ")));
+  if (item?.code && item.code !== "OK")
+    box.append(
+      el(
+        "p",
+        "warn",
+        Object.hasOwn(recovery, item.code)
+          ? recovery[item.code]
+          : "Check the guest’s services and update log. Verify the last good backup before restoring manually. Refresh before retrying.",
+      ),
+    );
+  return row(box);
+}
 const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const job = (k) =>
   k.startsWith("restart_")
@@ -95,7 +164,7 @@ class PatchPanel extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const css = el("link");
     css.rel = "stylesheet";
-    css.href = new URL("./panel.css?v=0.4.0b1", import.meta.url).href;
+    css.href = new URL("./panel.css?v=0.5.0b1", import.meta.url).href;
     this.main = el("main");
     this.dialog = el("dialog");
     this.nav = el("nav");
@@ -1067,7 +1136,9 @@ class PatchPanel extends HTMLElement {
                     [
                       restart
                         ? "This will interrupt the guest and its services."
-                        : "Verify backups. Services may restart and eligible tools may change.",
+                        : a.protection
+                          ? "A recent backup was reported. The bridge rechecks before installing. Services may restart."
+                          : "Verify backups. Services may restart and eligible tools may change.",
                       pending === "immich"
                         ? "Applications may go offline. Verify the VM and database backups."
                         : pending === "scrypted"
@@ -1239,6 +1310,7 @@ class PatchPanel extends HTMLElement {
           ),
         );
       area.append(el("div", "hero", el("span", "gear"), summary));
+      if ("protection" in a) area.append(protectionSummary(a, hosts));
       const list = this.restartList();
       if (list.length && !this.batch && !a.pending)
         area.append(
@@ -1296,7 +1368,10 @@ class PatchPanel extends HTMLElement {
       }
       area.append(el("div", "machine-search", search, filters));
       const groups = new Map(
-        ["Ready to update", "Other machines", "Offline"].map((k) => [k, el("section", "machines")]),
+        ["Ready to update", "Install blocked", "Other machines", "Offline"].map((k) => [
+          k,
+          el("section", "machines"),
+        ]),
       );
       for (const g of matches
         .filter(machineFilters[this.machineFilter])
@@ -1307,8 +1382,16 @@ class PatchPanel extends HTMLElement {
           g.policy === "apply" &&
           g.id > 0 &&
           (g.count > 0 || array(a.allowed).includes(String(g.id)));
+        const guarded = running && g.id > 0 && g.policy === "apply" && "protection" in a;
+        const blocked = guarded && !protectedTarget(a, String(g.id), now());
         const section = groups.get(
-          !running ? "Offline" : eligible ? "Ready to update" : "Other machines",
+          !running
+            ? "Offline"
+            : eligible && blocked
+              ? "Install blocked"
+              : eligible
+                ? "Ready to update"
+                : "Other machines",
         );
         const k = String(g.id),
           pkg = states["sensor.homelab_packages_" + k]?.attributes,
@@ -1338,6 +1421,15 @@ class PatchPanel extends HTMLElement {
             "copy",
             el("strong", "", g.name),
             note(number + " · " + info),
+            blocked
+              ? el(
+                  "small",
+                  "warn",
+                  g.safety?.backup === "fresh" && g.safety.backup_at > now() - 86400
+                    ? "Review preflight checks"
+                    : "Fresh backup required",
+                )
+              : null,
             g.held_count || held.length
               ? el(
                   "small",
@@ -1357,6 +1449,7 @@ class PatchPanel extends HTMLElement {
         const update = this.action(k, "Update"),
           restart = this.action("restart_" + k, "Restart");
         if (update || restart) box.append(actions(update, restart));
+        if (guarded) box.append(safetyDetails(g));
         if (!running) box.append(note("Offline machines stay off."));
         else if (g.policy !== "apply" || !g.id)
           box.append(note("Read-only inventory. Review maintenance separately."));
@@ -1482,8 +1575,7 @@ class PatchPanel extends HTMLElement {
         "section",
         row(body("Bridge status", text(a.message) + " · " + fmt(a.heartbeat))),
       );
-      for (const item of array(a.history).slice(0, 30))
-        list.append(row(body(text(item?.job), text(item?.status)), note(fmt(item?.time))));
+      for (const item of array(a.history).slice(0, 30)) list.append(activityEntry(item));
       area.append(list);
     } else this.schedule(area, a, hosts);
     this.main.replaceChildren(area);
@@ -1517,6 +1609,7 @@ class PatchPanel extends HTMLElement {
       );
       return;
     }
+    if ("protection" in a) area.append(protectionSummary(a, hosts));
     const d = (this.draft ??= structuredClone(p));
     const changed = p.v !== d.v;
     area.append(

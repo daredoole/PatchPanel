@@ -14,6 +14,16 @@ Filters change only the machine list. **Restart All** always previews every elig
 
 **Refresh** requests a new inventory. The bridge determines how it obtains repository data. A recent inventory may still use cached package lists. Check advisories separately when assessing exposure.
 
+## Safety and recovery
+
+With a [compatible maintenance bridge](https://github.com/daredoole/PatchPanel/blob/main/BRIDGE.md), **Safety & recovery** shows how many running targets passed the last check. Expand a machine to see backup time, free space, connectivity, package dependencies, system services and container checks. A guest needs at least 15% free space and a matching backup less than 24 hours old. A backup timestamp cannot prove a restore will succeed. Test recovery separately.
+
+**Install blocked** applies to both manual and scheduled installs. If storage is offline, check the configured backup destination and the last completed backup in your backup manager. Refresh the report after resolving the issue. A restart still requires a separate confirmation.
+
+Open **Activity** after an interruption. Verify the guest and application logs before retrying. Check whether the old image was restored, compare installed versions and verify data integrity. If you need to restore, use the backup manager for that guest. Keep automatic installs paused until a new check passes.
+
+The Marketplace integration displays the evidence supplied by the bridge. It cannot create or restore a hypervisor backup. The standalone reporter provides inventory only. Home Assistant provider updates use the provider’s own backup option when supported.
+
 ## Update a single guest
 
 1. Check that the machine has a usable backup and that a service interruption is acceptable. An OS update can include eligible tools and can restart individual services.

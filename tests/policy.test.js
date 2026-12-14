@@ -309,3 +309,75 @@ test("Only explicitly enabled, ready providers can request a single installation
   groups.installs.clear();
   assert.equal(offer(), null);
 });
+
+test("strict recovery evidence is target-specific and checked again at confirmation", () => {
+  const { a, h, host, calls } = fixture();
+  const s = (host.safety = {
+    ready: true,
+    backup: "fresh",
+    backup_at: t - 1,
+    connected: true,
+    free_pct: 15,
+    dependencies: true,
+    services: true,
+    containers: true,
+  });
+  a.protection = { v: 1, online: true, apps: { immich: "7" } };
+  const may = (key = "7") => permitted(h, true, key, t);
+  assert(may());
+  assert(may("immich"));
+  assert(!may("scrypted"));
+  for (const [k, v] of Object.entries({ ...s, backup_at: t - 1 })) {
+    const old = s[k];
+    delete s[k];
+    assert(!may(), k);
+    s[k] = old;
+  }
+  for (const [k, v] of [
+    ["backup_at", 0],
+    ["backup_at", t + 1],
+    ["backup_at", t - 86400],
+    ["free_pct", 14],
+    ["free_pct", 101],
+    ["ready", 1],
+    ["backup", "stale"],
+  ]) {
+    const old = s[k];
+    s[k] = v;
+    assert(!may());
+    s[k] = old;
+  }
+  const good = a.protection;
+  for (const p of [
+    null,
+    { v: 2 },
+    { v: 1 },
+    { ...good, apps: null },
+    { ...good, apps: { immich: "07" } },
+  ]) {
+    a.protection = p;
+    assert(!may("immich"));
+    assert(may("restart_7"));
+  }
+  a.protection = good;
+  a.hosts.push(host);
+  assert(!may());
+  a.hosts.pop();
+  host.status = "offline";
+  assert(!may());
+  host.status = "running";
+  host.policy = "audit_only";
+  assert(!may());
+  host.policy = "apply";
+  delete host.safety;
+  assert(!may());
+  host.safety = s;
+  a.pending = "7";
+  a.expires = t + 60;
+  a.protection.online = false;
+  assert.throws(() =>
+    dispatch(h, true, { key: "7", confirm: true, expires: a.expires, checked: a.checked }, t),
+  );
+  assert(may("cancel"));
+  assert.equal(calls.length, 0);
+});

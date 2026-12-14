@@ -83,6 +83,31 @@ export function ready(h, enabled, now) {
   );
 }
 
+// Legacy bridges have no recovery contract. Once advertised, missing evidence blocks installs.
+export function protectedTarget(a, key, now) {
+  const p = a.protection;
+  if (p?.v !== 1 || p.online !== true) return false;
+  const id = key === "immich" || key === "scrypted" ? p.apps?.[key] : key;
+  if (typeof id !== "string" || !idPattern.test(id)) return false;
+  const rows = array(a.hosts).filter((g) => isHost(g) && String(g.id) === id);
+  if (rows.length !== 1) return false;
+  const g = rows[0],
+    s = g.safety;
+  return (
+    g.status === "running" &&
+    g.policy === "apply" &&
+    s?.ready === true &&
+    s.backup === "fresh" &&
+    Number.isSafeInteger(s.backup_at) &&
+    s.backup_at > 0 &&
+    s.backup_at <= now &&
+    now - s.backup_at < 86400 &&
+    Number.isInteger(s.free_pct) &&
+    s.free_pct >= 15 &&
+    s.free_pct <= 100 &&
+    ["connected", "dependencies", "services", "containers"].every((k) => s[k] === true)
+  );
+}
 export function permitted(h, enabled, key, now) {
   if (!ready(h, enabled, now) || typeof key !== "string" || !usable(h.states[PREFIX + key]))
     return false;
@@ -98,6 +123,8 @@ export function permitted(h, enabled, key, now) {
     now - a.checked >= Math.min(a.max_age, 90000) ||
     !array(a.allowed).includes(key)
   )
+    return false;
+  if ("protection" in a && !key.startsWith("restart_") && !protectedTarget(a, key, now))
     return false;
   if (key === "immich" || key === "scrypted") return true;
   const id = key.replace(/^restart_/, "");

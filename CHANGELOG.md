@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.5.0b1
+
+* Shows backup availability and machine health in Machines and Automatic Updates for compatible bridges. Rechecks the target and recovery evidence at confirmation.
+* Adds elapsed time, backup timestamps and recovery steps to Activity when the bridge supplies them. Keeps every guest restart manual.
+* Tests fresh installs and upgrades from 0.2.0b1 and 0.4.0b1. The standalone Linux reporter remains read-only.
+
 ## 0.4.0b1
 
 * Brings machine groups, security reports, command-line tools, provider updates and inventory together in one settings panel. Phones use a bottom navigation bar. Dark and light modes include reduced-transparency support.

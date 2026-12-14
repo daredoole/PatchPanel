@@ -2,7 +2,18 @@ import "./panel.js";
 const panel = document.querySelector("ha-patch-panel");
 const feedback = document.querySelector("#feedback");
 const now = () => Math.floor(Date.now() / 1000);
+const safety = {
+  ready: true,
+  free_pct: 61,
+  backup: "fresh",
+  backup_at: now() - 1800,
+  connected: true,
+  dependencies: true,
+  services: true,
+  containers: true,
+};
 const data = {
+  protection: { v: 1, online: true },
   checked: now(),
   heartbeat: now(),
   busy: false,
@@ -15,6 +26,7 @@ const data = {
   hosts: [
     {
       id: 21,
+      safety,
       name: "Media server",
       count: 4,
       security: 2,
@@ -22,13 +34,36 @@ const data = {
       policy: "apply",
       reboot: true,
     },
-    { id: 33, name: "Automation", count: 2, security: 1, status: "running", policy: "apply" },
+    {
+      id: 33,
+      safety,
+      name: "Automation",
+      count: 2,
+      security: 1,
+      status: "running",
+      policy: "apply",
+    },
     { id: 42, name: "Backup server", status: "stopped", policy: "audit_only" },
   ],
   schedule: {
-    plan: { v: 0, c: 6, u: [false, "7", "03:00", "05:00", []], r: [false, "7", "05:00", "07:00", []] },
+    plan: {
+      v: 0,
+      c: 6,
+      u: [false, "7", "03:00", "05:00", []],
+      r: [false, "7", "05:00", "07:00", []],
+    },
   },
-  history: [{ job: "Package inventory", status: "Two machines checked", time: now() - 60 }],
+  history: [
+    {
+      job: "Scheduled update · Media server",
+      time: now() - 1200,
+      duration: 43,
+      code: "OK",
+      backup_at: safety.backup_at,
+      status: "Completed. Health checks passed.",
+    },
+    { job: "Package inventory", status: "Two machines checked", time: now() - 60 },
+  ],
 };
 const states = {
   "sensor.studio": {
@@ -63,7 +98,11 @@ const states = {
   },
   "update.demo_bridge": {
     state: "on",
-    attributes: { friendly_name: "Weather station", installed_version: "1.9", latest_version: "2.0" },
+    attributes: {
+      friendly_name: "Weather station",
+      installed_version: "1.9",
+      latest_version: "2.0",
+    },
   },
   "update.demo_camera": {
     state: "on",
@@ -126,9 +165,15 @@ function simulate(domain, action, params) {
   if (domain === "update") {
     const id = params.entity_id;
     const attrs = states[id].attributes;
-    states[id] = { state: "on", attributes: { ...attrs, in_progress: true, update_percentage: 50 } };
+    states[id] = {
+      state: "on",
+      attributes: { ...attrs, in_progress: true, update_percentage: 50 },
+    };
     setTimeout(() => {
-      states[id] = { state: "off", attributes: { ...attrs, installed_version: attrs.latest_version } };
+      states[id] = {
+        state: "off",
+        attributes: { ...attrs, installed_version: attrs.latest_version },
+      };
       render();
     }, 1300);
     message = "Simulated install. Only sample data will change.";
