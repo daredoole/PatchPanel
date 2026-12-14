@@ -316,6 +316,49 @@ try {
     setReport({});
   });
   await click("Machines");
+  await page.evaluate(() => {
+    window.previousHosts = report.hosts;
+    window.previousHistory = report.history;
+    const safety = {
+      backup: "offline",
+      connected: true,
+      dependencies: false,
+      services: false,
+      containers: false,
+      free_pct: 12,
+    };
+    setReport({
+      protection: { v: 1, online: false },
+      hosts: [{ ...report.hosts[0], safety }, report.hosts[1]],
+      history: [
+        {
+          job: "Guest 7",
+          time: report.checked,
+          code: "BLOCKED",
+          status: "Stopped",
+          duration: 3,
+          backup_at: report.checked - 300,
+        },
+      ],
+    });
+  });
+  await page.getByText(/Backup storage offline/).waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "Select update for Media server" }).count(),
+    0,
+  );
+  await page.locator("summary").first().click();
+  await page.getByText(/Check package dependencies/).waitFor();
+  await page.locator("summary").first().click();
+  await click("Automatic Updates");
+  await page.getByText(/Backup storage offline/).waitFor();
+  await click("Activity");
+  await page.getByText(/No install started/).waitFor();
+  await page.evaluate(() => {
+    delete report.protection;
+    setReport({ hosts: previousHosts, history: previousHistory });
+  });
+  await click("Machines");
   const searchMachines = field("Find machine by name or ID");
   await searchMachines.fill(" MEDIA ");
   assert.equal(await page.locator("summary").count(), 1);

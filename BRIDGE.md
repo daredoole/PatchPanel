@@ -31,3 +31,27 @@ The optional `input_text.lab_update_schedule` accepts up to 255 characters of co
 The aggregate attribute schedule.plan carries the accepted version, starting at revision zero. Each change increments v once. c is the check interval in hours from 0 (off), 1, 3, 6, 12 or 24. u and r are separate install and reminder windows. Fields are enabled, ordered distinct weekdays from Monday 1 to Sunday 7, start and end in 24-hour America/New_York time, and selected guest ID strings. Advertise a matching helper for each eligible target. Use schedule.held, last, notice, reminders and restart (start and end Unix seconds) to report status.
 
 Validate the entire revision and direct owner event before accepting a plan. Begin with the next window. Stop new work on a failed operation or policy mismatch. Refresh metadata before installing, serialize work and persist one attempt per guest per window. Never schedule restarts. No automatic Docker, host or Home Assistant installs. Do not output credentials, internal commands or raw errors in state attributes.
+
+## Recovery checks in 0.5
+
+A bridge can advertise a strict install policy on the inventory sensor. The following example maps an optional application to the guest that hosts it. All times are Unix seconds. The backup timestamp here is illustrative.
+
+```json
+{
+  "protection": {"v": 1, "online": true, "apps": {"scrypted": "21"}},
+  "hosts": [{
+    "id": 21, "name": "Media server", "status": "running", "policy": "apply",
+    "safety": {
+      "ready": true, "backup": "fresh", "backup_at": 1797228000,
+      "free_pct": 61, "connected": true, "dependencies": true,
+      "services": true, "containers": true
+    }
+  }]
+}
+```
+
+Keep the protection field present through outages. Set online to false when the configured repositories are unavailable. An absent field selects legacy behavior. Unknown versions, ambiguous targets, missing checks, less than 15% free space, and missing, future or day-old backups block protected install requests. Applications require a string guest ID in apps. An application rollback image alone does not qualify as a guest backup.
+
+The bridge must bind evidence to the intended running guest, omit blocked installs from allowed, repeat checks immediately before **every** manual and scheduled install and verify health afterward. Never rely on frontend validation. Revalidate owner, deadline and schedule before starting work. Do not resume interrupted work automatically. Keep restarts separate and manually confirmed.
+
+Publish up to 30 recent history items. Include job, status, time, optional duration in seconds and backup_at. Codes include OK, BLOCKED, EXPIRED, INTERRUPTED, RESTORED, RECOVERY, PENDING and UNVERIFIED. Keep a separate durable, access-controlled audit on the bridge. Never expose command output, credentials or backup paths in sensor attributes.
