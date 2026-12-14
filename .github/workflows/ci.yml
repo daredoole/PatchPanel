@@ -84,10 +84,21 @@ jobs:
       - run: node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/policy.test.js
       - name: Check generated maintenance scenarios
         run: npm run test:generated
-      - name: Install browser dependencies and retry once if the runner stalls
+      - name: Check browser startup before installing extra system libraries
+        shell: bash
         run: |
-          timeout --kill-after=15s 180s node_modules/.bin/playwright install --with-deps chromium firefox ||
-            timeout --kill-after=15s 180s node_modules/.bin/playwright install --with-deps chromium firefox
+          playwright=node_modules/.bin/playwright
+          timeout --kill-after=15s 180s "$playwright" install chromium firefox ||
+            timeout --kill-after=15s 180s "$playwright" install chromium firefox
+          if ! timeout 45s node --input-type=module -e '
+            import { chromium, firefox } from "playwright";
+            for (const engine of [chromium, firefox]) {
+              const browser = await engine.launch();
+              await browser.close();
+            }
+          '; then
+            timeout --kill-after=15s 180s "$playwright" install-deps chromium firefox
+          fi
       - run: node tests/browser.js && BROWSER=firefox node tests/browser.js
       - run: python3 -m venv .docs-venv && .docs-venv/bin/pip install --require-hashes -r requirements_docs.txt
       - run: .docs-venv/bin/python tools/build_site.py && node tests/site.js

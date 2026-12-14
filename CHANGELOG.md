@@ -4,7 +4,7 @@
 
 * Tests the packaged integration on clean installs and upgrades from the 0.2 beta. Future release drafts must match the tested ZIP and reporter.
 * Adds a read-only Package workflow for rehearsing a build on main without a tag or release.
-* Limits browser setup time and retries setup once on a stalled CI runner.
+* Limits browser setup time and skips redundant system package downloads when both browsers already launch on the runner.
 
 * Adds 5,000 generated maintenance policy examples to each CI run, including guest confirmation, schedule and provider checks. This change only affects testing.
 
