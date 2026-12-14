@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Adds 5,000 generated maintenance policy examples to each CI run, including guest confirmation, schedule and provider checks. This change only affects testing.
+
 ## 0.3.0b1
 
 * Groups native container and Linux updates with optional, individually confirmed owner installs. Requests version pinning and backup when supported.

@@ -4,6 +4,14 @@ Start with a small, focused pull request against main. Discuss new privileged op
 
 Set up the isolated Python environments and browser dependencies in [RELEASING.md](RELEASING.md). Run the checks there before requesting review.
 
+## Generated policy tests
+
+Run `npm run test:generated` after `npm ci --ignore-scripts`. The required browser job runs the same checks on every pull request and release. The tests use fast-check and synthetic Home Assistant states. They record service calls in memory and never connect to a machine.
+
+Each run generates 1,000 examples for each of five properties. These cover confirmation after a state change, report freshness, maintenance windows, the 255-character schedule limit and provider install options. The separate deterministic tests still enforce full policy coverage.
+
+To reproduce a failure, use the logged seed on the same commit with the same lockfile and run count. For example, run `FC_SEED=42 FC_RUNS=1000 npm run test:generated`. The limit is 50,000 examples per property. Add the smallest failing example to the deterministic test suite when fixing a regression.
+
 ## Preview the guides and demo
 
 Run these from the project root after installing the docs dependencies. The preview listens only on this computer. Open <http://127.0.0.1:8000/> in your browser and stop the server with Ctrl+C when finished.
