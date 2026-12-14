@@ -17,6 +17,8 @@ Open **Machines** and expand a guest. Check the name, numeric ID, running state 
 3. Select **Review**. Verify the guest ID and action, then choose **Install now**. If the target changed or the request expired, start again with a fresh report.
 4. Open **Activity** and check the result. Confirm that the application is working before proceeding to another guest.
 
+Keep **Machines** open to watch the report change after installation. Completed items clear when the bridge verifies the guest. Packages marked **held for review** need separate review, even when they come from a security repository. A restart reminder can remain after every eligible update has finished.
+
 **Cancel** closes the review dialog. **Cancel request** clears the pending selection at the bridge. Neither button reverses a job that has already started.
 
 ## Schedule an installation window

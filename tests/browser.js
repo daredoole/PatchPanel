@@ -179,6 +179,33 @@ try {
     ["restart_7", "cancel", "7", "confirm"].map((k) => "input_button.lab_patch_" + k),
   );
   await patch({ pending: "", busy: true });
+  await page.evaluate(() => {
+    // HA may reuse the state map while sending an updated report.
+    const summary = h.states["sensor.homelab_updates"];
+    summary.last_updated = new Date().toISOString();
+    summary.state = "0";
+    Object.assign(summary.attributes, {
+      busy: false,
+      checked: report.checked + 1,
+      allowed: ["restart_7"],
+      security: 0,
+      npm: { tools: [] },
+      hosts: [
+        { ...report.hosts[0], count: 0, security: 0, held: ["kernel-extra"], held_security: 1 },
+        report.hosts[1],
+      ],
+    });
+    card.hass = h;
+  });
+  const machine = page.locator("details[open]").first();
+  assert.match(
+    await machine.textContent(),
+    /1 held for review.*Restart required.*kernel-extra.*No eligible OS packages/,
+  );
+  assert.doesNotMatch(await machine.textContent(), /libsample/);
+  assert.equal(await page.getByText("Command-line tools").count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Update", exact: true }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Restart", exact: true }).count(), 1);
   await patch({ busy: false });
   await click("Automatic Updates");
   await field("Automatic installs").check();

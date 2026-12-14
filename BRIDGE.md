@@ -4,6 +4,8 @@ Inventory and actions use existing Home Assistant entities. There is no inbound 
 
 ## Reports
 
+Keep the bridge busy until the post-install inventory completes. Use the same package policy for simulation and installation. Verify installed tool versions against the guest before publishing candidates. Exclude held packages from counts and action eligibility. Each host can include `held` (a bounded preview of package names), `held_count` (total) and `held_security` (security subset count). Publish details and then the aggregate with a matching check time. Report failures explicitly and withdraw permissions when verification fails.
+
 * `sensor.homelab_updates` has a package count and attributes `heartbeat`, `checked` (integer Unix seconds), `max_age` (seconds), `busy`, `failed`, `security`, `message`, `hosts`, `allowed`, `pending` and `expires`. Empty pending is an empty string. Use a list of host records containing a unique integer id, name, policy, status, count, security and reboot flag. ID zero is report only. Only running guests with policy `apply` qualify for guest controls. Include eligible operation keys as strings in allowed, including during a pending confirmation.
 * Optional `sensor.homelab_packages_<id>` attributes include checked, packages and security. Use the same check time as the aggregate. `sensor.homelab_images` contains containers as rows of guest ID, display name, tag and status. Aggregate attributes npm.tools and history contain tool rows and recent jobs respectively. Use public display values only.
 * Activity items contain job, time and status. A tool row contains name, current version, candidate and eligibility.
