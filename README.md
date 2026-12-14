@@ -18,7 +18,7 @@ Patch Panel finds the updates your Home Assistant integrations already report. R
 
 ## Add your homelab
 
-**New in 0.3** · Group trusted Home Assistant update entities under **Docker** or **Inventory**. Start with **Review**. Optionally enable **Install** for individual entities so the owner can confirm a version and track installation here. [Configure providers](docs/getting-started.md#docker-and-linux-providers) or [try a simulated container update](https://daredoole.github.io/PatchPanel/).
+Group trusted Home Assistant update entities under **Docker** or **Inventory**. Start with **Review**. Optionally enable **Install** for individual entities so the owner can confirm a version and track installation here. [Configure providers](docs/getting-started.md#docker-and-linux-providers) or [try a simulated container update](https://daredoole.github.io/PatchPanel/).
 
 Open **Inventory → Configure pairing** to add a Linux machine. The [standalone reporter](bridge/patch_panel.py) detects APT, DNF4, DNF5 or pacman and sends encrypted reports over your LAN. Home Assistant creates a device and package sensor. You need no SSH key, Home Assistant token or listener on the machine. [Pair your first machine](docs/getting-started.md#pair-a-linux-machine).
 

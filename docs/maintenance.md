@@ -25,6 +25,16 @@ Keep **Machines** open to watch the report change after installation. Completed 
 
 **Cancel** closes the review dialog. **Cancel request** clears the pending selection at the bridge. Neither button reverses a job that has already started.
 
+## Security and tools
+
+Open **Security** to review affected machines, held security candidates and any reported dependency or network findings. Use **Details** to open a specific machine. Repository labels alone cannot establish whether a vulnerability affects your system.
+
+**Tools** lists candidate versions and their eligibility. A bridge that supplies the tool host ID can offer **Update packages and tools** for that guest. Otherwise choose **Review machines** and inspect the target before requesting a package update. Held tools stay outside the update.
+
+## Restart Home Assistant Core
+
+With bridge controls enabled, the signed-in owner can open **Home Assistant** → **Restart Core**. Wait for installs to finish and plan for automations to pause. The confirmation expires after one minute. After confirming, let Home Assistant reconnect and refresh the browser. This action only restarts Core.
+
 ## Restart all guests that need it
 
 On **Machines**, choose **Restart All** to preview the eligible running guests and any exclusions. Select **Review first**, check the guest name and ID, then choose **Restart now**. Each guest gets its own confirmation. Keep the panel open while the bridge checks health and refreshes the inventory. Only a verified restart with a cleared restart flag advances to the next guest.

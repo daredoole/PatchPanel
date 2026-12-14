@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="aurora" x1="0" x2=".93" y1=".72" y2=".18">
+      <stop stop-color="#0d1449" stop-opacity="0"/><stop offset=".57" stop-color="#3443a1" stop-opacity=".23"/>
+      <stop offset=".84" stop-color="#307ef0" stop-opacity=".45"/><stop offset="1" stop-color="#56d5fd" stop-opacity=".15"/>
+    </linearGradient>
+    <linearGradient id="edge" x1=".1" y1=".8" x2=".9" y2=".4">
+      <stop stop-color="#166cae" stop-opacity="0"/><stop offset=".58" stop-color="#429af5" stop-opacity=".62"/><stop offset="1" stop-color="#8dcbfc" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2=".7" y2=".93">
+      <stop stop-color="#809eff" stop-opacity=".38"/><stop offset=".57" stop-color="#4937ae" stop-opacity=".16"/><stop offset="1" stop-color="#110827" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path d="M360 630C480 420 910 470 962 159S1280 50 1330 -120 L1340 240C990 108 842 600 360 630Z" fill="url(#aurora)"/>
+  <path d="M430 485C726 215 927 538 1270 26L1290 272C927 276 840 505 430 485Z" fill="url(#aurora)"/>
+  <path d="M430 485C726 215 927 538 1270 26" stroke="url(#edge)" stroke-width="1.5"/>
+  <path d="M-80 520Q162 453 386 740T1120 891V980H-80Z" fill="url(#violet)"/>
+  <path d="M-20 800C298 390 800 1180 1250 480V980H-40Z" fill="url(#violet)"/>
+</svg>

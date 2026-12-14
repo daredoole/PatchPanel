@@ -2,6 +2,10 @@
 
 The integration runs inside Home Assistant. Install only reviewed releases. It uses bundled assets, Home Assistant’s existing Python dependencies and native dialogs. The admin sidebar and the owner switch are usability controls. Browser code cannot enforce authorization on a separately deployed bridge.
 
+## Core restart
+
+Enabling owner requests to a bridge also makes a manual **Restart Core** action available on the Home Assistant page. This action calls the fixed Home Assistant restart service with no parameters. It can interrupt automations. The page requires an active owner session, a fresh idle bridge, no reported installation in progress and a separate confirmation within one minute. The service enforces its own permissions. This action cannot be selected by a bridge request, reporter, schedule or guest restart queue.
+
 ## Native provider installs
 
 Direct installs start disabled. The owner can confirm a single explicitly selected update entity after checking its identity and version. The panel rechecks the current offer, session, provider, device and timestamp at confirmation. It sends only the entity ID and supported version and backup options to Home Assistant’s `update.install` action. An install can interrupt a service. Do not enable providers that reboot automatically or accept untrusted update metadata.
