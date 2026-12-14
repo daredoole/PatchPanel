@@ -1,20 +1,22 @@
 <p align="center"><img src="custom_components/patch_panel/brand/icon.png" width="88" alt=""></p>
 <h1 align="center">Patch Panel</h1>
 <p align="center"><strong>Home Assistant updates and homelab maintenance in one sidebar.</strong></p>
-<p align="center">Home Assistant 2026.10.4+ &nbsp; · &nbsp; <a href="https://github.com/daredoole/PatchPanel/releases/tag/v0.3.0b2">Beta 0.3.0b2</a> &nbsp; · &nbsp; <a href="LICENSE">MIT</a></p>
+<p align="center">Home Assistant 2026.10.4+ &nbsp; · &nbsp; <a href="https://github.com/daredoole/PatchPanel/releases/tag/v0.4.0b1">Beta 0.4.0b1</a> &nbsp; · &nbsp; <a href="LICENSE">MIT</a></p>
 <p align="center"><a href="#installation">Install</a> &nbsp; · &nbsp; <a href="docs/getting-started.md">First run</a> &nbsp; · &nbsp; <a href="docs/maintenance.md">Maintenance windows</a> &nbsp; · &nbsp; <a href="docs/troubleshooting.md">Troubleshooting</a> &nbsp; · &nbsp; <a href="https://github.com/sponsors/daredoole">Sponsor</a></p>
 
 Patch Panel finds the updates your Home Assistant integrations already report. Review installed and available versions, search by device name, and open the provider’s update dialog. No YAML, credentials or agent are needed for this view.
 
-![Patch Panel in light mode showing available updates for a weather station and a garage camera](docs/images/first-run.png)
+![Dark mode machine inventory with four package updates on the media server, two security candidates, and a stopped backup server](docs/preview.png)
 
 ## Installation
 
-[Download the beta ZIP](https://github.com/daredoole/PatchPanel/releases/download/v0.3.0b2/patch_panel-0.3.0b2.zip) · [Checksums](https://github.com/daredoole/PatchPanel/releases/download/v0.3.0b2/SHA256SUMS) · [Optional Linux reporter](https://github.com/daredoole/PatchPanel/releases/download/v0.3.0b2/patch_panel_reporter.py)
+[Download the beta ZIP](https://github.com/daredoole/PatchPanel/releases/download/v0.4.0b1/patch_panel-0.4.0b1.zip) · [Checksums](https://github.com/daredoole/PatchPanel/releases/download/v0.4.0b1/SHA256SUMS) · [Optional Linux reporter](https://github.com/daredoole/PatchPanel/releases/download/v0.4.0b1/patch_panel_reporter.py)
 
-1. **Install one way.** Back up your configuration. In **Settings → Marketplace → Add from link**, enter `daredoole/PatchPanel`, show prereleases for this repository and select `v0.3.0b2`. For a new manual installation, extract the verified ZIP beside `configuration.yaml`. Follow the [installation guide](docs/getting-started.md) for verification and restart instructions.
+1. **Install one way.** Back up your configuration. In **Settings → Marketplace → Add from link**, enter `daredoole/PatchPanel`, show prereleases for this repository and select `v0.4.0b1`. For a new manual installation, extract the verified ZIP beside `configuration.yaml`. Follow the [installation guide](docs/getting-started.md) for verification and restart instructions.
 2. **Add the integration.** After Home Assistant loads the component, [open setup](https://my.home-assistant.io/redirect/config_flow_start/?domain=patch_panel) or go to **Settings → Devices & services → Add integration → Patch Panel**. Leave **Allow owner requests to my existing fleet bridge** off for native updates.
 3. **Open Patch Panel** as an administrator. Select **Review** to see the provider’s options. Use **Show all** if the available list is empty.
+
+![Patch Panel in light mode showing available updates for a weather station and a garage camera](docs/images/first-run.png)
 
 ## Add your homelab
 
@@ -28,15 +30,15 @@ Open **Inventory → Configure pairing** to add a Linux machine. The [standalone
 
 The portable reporter is read-only. Native installs run through the selected Home Assistant provider. Guest restarts and maintenance schedules require an independently authorized bridge.
 
-An existing [compatible bridge](BRIDGE.md) adds the machine inventory below. The bridge reports package and Docker changes and decides which actions are permitted. Patch Panel does not install a host agent or connect to machines over SSH.
-
-![Dark mode machine inventory with four package updates on the media server, two security candidates, and a stopped backup server](docs/preview.png)
+An existing [compatible bridge](BRIDGE.md) adds the machine inventory shown above. The bridge reports package and Docker changes and decides which actions are permitted. Patch Panel does not install a host agent or connect to machines over SSH.
 
 | What you want to do | Where to go |
 | --- | --- |
 | Find security candidates or pending restarts | **Machines** → search by name or ID → **Security** or **Restarts** |
 | See which packages need separate review | **Machines** → **Held** → expand a guest |
 | Review or install a provider update | **Docker** or **Inventory** → **Configure providers** |
+| Review package sources and dependency reports | **Security** → **Review affected machines** |
+| Compare command-line tool versions and eligibility | **Tools** → **Review machines** |
 | Check a container image tag | **Docker** → find the guest and container |
 | Plan package installations and reboot reminders | **Automatic Updates** → **Review changes** |
 | Check what happened after a request | **Activity** → compare the job, time and result |
