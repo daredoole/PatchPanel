@@ -5,6 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    outputs:
+      checksums_sha256:
+        description: SHA-256 of the checksum file verified by the installed package tests
+        value: ${{ jobs.home-assistant-current.outputs.checksums_sha256 }}
 
 permissions:
   contents: read
@@ -41,17 +45,29 @@ jobs:
   home-assistant-current:
     name: home-assistant (current)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      checksums_sha256: ${{ steps.installed.outputs.checksums_sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
           python-version: "3.14"
       - run: uv venv .current && uv pip install --python .current/bin/python homeassistant==2026.12.2 home-assistant-frontend==20261125.5 aiogithubapi==26.0.0
       - run: PYTHONPATH=. .current/bin/python tests/current.py
       - run: .current/bin/python tools/build.py && PYTHONPATH=. .current/bin/python tests/marketplace.py
-      - run: cd dist && sha256sum -c SHA256SUMS
+      - name: Verify fresh install and upgrade from 0.2
+        id: installed
+        shell: bash
+        run: |
+          before=$(sha256sum dist/SHA256SUMS)
+          bash tests/installed.sh
+          echo "$before" | sha256sum --check
+          (cd dist && sha256sum --check SHA256SUMS)
+          echo "checksums_sha256=${before%% *}" >> "$GITHUB_OUTPUT"
 
   ui:
     name: panel (browser)
@@ -68,7 +84,10 @@ jobs:
       - run: node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/policy.test.js
       - name: Check generated maintenance scenarios
         run: npm run test:generated
-      - run: node_modules/.bin/playwright install --with-deps chromium firefox
+      - name: Install browser dependencies and retry once if the runner stalls
+        run: |
+          timeout --kill-after=15s 180s node_modules/.bin/playwright install --with-deps chromium firefox ||
+            timeout --kill-after=15s 180s node_modules/.bin/playwright install --with-deps chromium firefox
       - run: node tests/browser.js && BROWSER=firefox node tests/browser.js
       - run: python3 -m venv .docs-venv && .docs-venv/bin/pip install --require-hashes -r requirements_docs.txt
       - run: .docs-venv/bin/python tools/build_site.py && node tests/site.js

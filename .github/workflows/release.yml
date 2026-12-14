@@ -8,46 +8,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ci:
-    uses: $/.github/workflows/ci.yml
-    permissions:
-      contents: read
   validate:
-    uses: $/.github/workflows/validate.yml
+    uses: ./.github/workflows/validate.yml
     permissions:
       contents: read
   security:
-    uses: $/.github/workflows/security.yml
+    uses: ./.github/workflows/security.yml
     permissions:
       contents: read
       security-events: write
 
-  build:
-    needs: [ci, validate, security]
-    runs-on: ubuntu-latest
+  package:
+    needs: [validate, security]
+    uses: ./.github/workflows/package.yml
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Verify tag and main ancestry
-        run: |
-          git merge-base --is-ancestor HEAD origin/main
-          python3 tools/build.py --tag "$GITHUB_REF_NAME"
-          cd dist
-          sha256sum -c SHA256SUMS
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: patch-panel
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
 
   draft:
     if: github.repository == 'daredoole/PatchPanel' && github.event.repository.private == false
-    needs: build
+    needs: package
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -58,7 +37,17 @@ jobs:
         with:
           name: patch-panel
           path: dist/
-      - run: cd dist && sha256sum -c SHA256SUMS
+      - name: Verify downloaded files before attesting
+        env:
+          EXPECTED: ${{ needs.package.outputs.checksums_sha256 }}
+        shell: bash
+        run: |
+          cd dist
+          shopt -s dotglob
+          files=(*)
+          test "${#files[@]}" -eq 3
+          test "$EXPECTED" = "$(sha256sum SHA256SUMS | cut -d ' ' -f 1)"
+          sha256sum "patch_panel-${GITHUB_REF_NAME#v}.zip" patch_panel_reporter.py | cmp - SHA256SUMS
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
@@ -69,4 +58,6 @@ jobs:
         run: |
           args=(--draft --verify-tag --generate-notes)
           if [[ "$GITHUB_REF_NAME" == *b* ]]; then args+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "Patch Panel $GITHUB_REF_NAME" "${args[@]}"
+          gh release create "$GITHUB_REF_NAME" "dist/patch_panel-${GITHUB_REF_NAME#v}.zip" \
+            dist/patch_panel_reporter.py dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --title "Patch Panel $GITHUB_REF_NAME" "${args[@]}"

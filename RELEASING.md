@@ -30,10 +30,23 @@ node tests/site.js
 .current/bin/python tools/build.py
 PYTHONPATH=. .current/bin/python tests/marketplace.py
 (cd dist && sha256sum -c SHA256SUMS)
+bash tests/installed.sh
 gitleaks dir custom_components --redact
 ```
 
-The full HA config-entry test runs against the HA version pinned by the test plug-in, 2026.10.4. The second environment exercises the 2026.12.2 panel registry and Marketplace manifest loader. Static HTTP registration is mocked in the second environment. The UI suite intercepts requests and uses synthetic HA state. It gates executed source ranges in Chromium at 95%. Source-range coverage differs from branch coverage. No real service calls, hardware tests, updates or restarts are part of these tests.
+The config-entry tests run against Home Assistant 2026.10.4. The second environment tests the 2026.12.2 panel registry, Marketplace manifest loader and installed release. The browser suite intercepts requests and uses synthetic state. It requires 95% executed source ranges in Chromium. This measure differs from branch coverage.
+
+## Installed package checks
+
+Run `bash tests/installed.sh` from a full Git checkout after building the ZIP. It needs Bash, Git, tar, unzip, sha256sum and the `.current` environment. For a shallow clone, fetch the history through the 0.2 beta first.
+
+The test starts three disposable Home Assistant processes on loopback. It installs the current ZIP from scratch, sets up the pinned 0.2 source and original reporter in a second configuration, then extracts the current ZIP over that installation. The upgrade must preserve pairing, accept synthetic inventory from both reporter versions and keep controls off. The test checks panel visibility, the served JavaScript, reload and removal. It uses a temporary home directory and never installs packages on a guest.
+
+Tag builds repeat these tests. CI passes the SHA-256 digest of the tested checksum file to the release workflow. Both the independent rebuild and the downloaded artifact must contain exactly the expected ZIP, reporter and checksums. Each stage recomputes the file hashes and compares the checksum file with CI before the draft can be attested. A failed comparison stops the release.
+
+## Rehearse a build
+
+Run **Actions → Package → Run workflow** on `main`, or run `gh workflow run package.yml --ref main`. The workflow has read-only repository permissions and uses the version in the manifest. It runs CI, reproduces the checked files and uploads a seven-day Actions artifact named `patch-panel`. It cannot create a tag, attestation or release. A rehearsal is a test build. Use the tag workflow for release provenance.
 
 ## Before publishing
 

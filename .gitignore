@@ -11,3 +11,4 @@ test-results/
 .preview.png
 _site/
 .docs-venv/
+.installed.*/
