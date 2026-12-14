@@ -56,4 +56,6 @@ Run **Actions → Package → Run workflow** on `main`, or run `gh workflow run 
 4. Add the public repository to Marketplace as a custom integration in a disposable Home Assistant instance. Verify the sidebar as owner, admin and standard user, update from the previous version when available, reload, remove and restore. Confirm that no controls are enabled out of the box. Exercise a separately approved disposable bridge with non-production targets before enabling real execution.
 5. Tag the reviewed version and mark beta builds as pre-releases. Publish release notes with limits, recovery instructions and attested checksums. Marketplace installs from the integration tree. The ZIP is for manual installation only. Catalog inclusion is a separate review.
 
+After publication, verify anonymous downloads of all three assets against the tested files. Update the release and asset links in the README, `docs/index.html` and `docs/getting-started.md` through a pull request to main. The Docs and demo workflow deploys from main. Check the release link on the live demo and verify both the online and offline guides.
+
 See [Marketplace installation](https://www.home-assistant.io/integrations/marketplace/) and [integration repository requirements](https://www.hacs.xyz/docs/publish/integration/).

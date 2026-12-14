@@ -1,7 +1,14 @@
 name: Docs and demo
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "custom_components/patch_panel/frontend/**"
+      - "custom_components/patch_panel/brand/**"
+      - "tools/build_site.py"
+      - "requirements_docs.txt"
+      - ".github/workflows/site.yml"
   workflow_dispatch:
 permissions: {}
 concurrency:
@@ -9,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.repository == 'daredoole/PatchPanel' && (github.ref == 'refs/heads/main' || github.event_name == 'release')
+    if: github.repository == 'daredoole/PatchPanel' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
