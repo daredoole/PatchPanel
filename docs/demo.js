@@ -69,6 +69,24 @@ const states = {
     state: "on",
     attributes: { friendly_name: "Garage camera", installed_version: "2.4", latest_version: "2.5" },
   },
+  "update.media_index": {
+    state: "on",
+    attributes: {
+      friendly_name: "Media indexer",
+      installed_version: "4.3.1",
+      latest_version: "4.3.2",
+      supported_features: 3,
+    },
+  },
+  "update.linux_packages": {
+    state: "on",
+    attributes: {
+      friendly_name: "Build server packages",
+      installed_version: "12.7",
+      latest_version: "12.8",
+      supported_features: 9,
+    },
+  },
   "sensor.homelab_packages_21": {
     attributes: {
       packages: ["curl", "libcurl4", "git", "nano"],
@@ -95,13 +113,26 @@ function render() {
   states["sensor.homelab_updates"] = { state: "6", attributes: structuredClone(data) };
   panel.hass = {
     states: { ...states },
+    entities: {
+      "update.media_index": { platform: "demo" },
+      "update.linux_packages": { platform: "demo" },
+    },
     user: { is_admin: true, is_owner: true },
     callService: simulate,
   };
 }
 function simulate(domain, action, params) {
   let message = "Demo only. Nothing was sent.";
-  if (domain === "input_text") {
+  if (domain === "update") {
+    const id = params.entity_id;
+    const attrs = states[id].attributes;
+    states[id] = { state: "on", attributes: { ...attrs, in_progress: true, update_percentage: 50 } };
+    setTimeout(() => {
+      states[id] = { state: "off", attributes: { ...attrs, installed_version: attrs.latest_version } };
+      render();
+    }, 1300);
+    message = "Simulated install. Only sample data will change.";
+  } else if (domain === "input_text") {
     data.schedule.plan = JSON.parse(params.value);
     message = "Sample schedule saved for this page only.";
   } else {
@@ -130,7 +161,17 @@ panel.addEventListener("hass-more-info", () => {
   feedback.textContent = "The installed version opens the device provider’s update dialog here.";
   feedback.scrollIntoView({ block: "nearest" });
 });
-panel.panel = { config: { controls: true, demo: true } };
+panel.panel = {
+  config: {
+    controls: true,
+    demo: true,
+    sources: {
+      docker: ["update.media_index"],
+      linux: ["update.linux_packages"],
+      installs: ["update.media_index", "update.linux_packages"],
+    },
+  },
+};
 render();
 setInterval(() => {
   data.heartbeat = now();

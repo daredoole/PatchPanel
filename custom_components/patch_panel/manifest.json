@@ -1,6 +1,7 @@
 {
   "domain": "patch_panel",
   "name": "Patch Panel",
+  "categories": ["computers_network.monitoring"],
   "codeowners": ["@daredoole"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "webhook"],
@@ -10,5 +11,5 @@
   "issue_tracker": "https://github.com/daredoole/PatchPanel/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.2.0b1"
+  "version": "0.3.0b1"
 }

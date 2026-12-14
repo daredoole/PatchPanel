@@ -44,11 +44,17 @@ def render(slug: str) -> str:
                 url = str(node.attrGet("href"))
                 if url in ("../BRIDGE.md", "../SECURITY.md"):
                     node.attrSet("href", f"{REPO}/blob/main/{url[3:]}")
+                elif url == "getting-started.md#docker-and-linux-providers":
+                    node.attrSet("href", url.replace(".md#", ".html#"))
                 elif url.removesuffix(".md") in GUIDES:
                     node.attrSet("href", url.removesuffix(".md") + ".html")
                 elif not url.startswith("https://"):
                     raise ValueError(f"Check link in {slug}: {url}")
     body = md.renderer.render(tokens, md.options, {})
+    body = body.replace(
+        "<h2>Docker and Linux providers</h2>",
+        '<h2 id="docker-and-linux-providers">Docker and Linux providers</h2>',
+    )
     body = body.replace(
         "<h2>Pair a Linux machine</h2>", '<h2 id="pair-a-linux-machine">Pair a Linux machine</h2>'
     )
@@ -87,6 +93,7 @@ def offline_guide() -> str:
         body = render(slug).split("<main>", 1)[1].split("</main>", 1)[0]
         for name in GUIDES:
             body = body.replace(f'href="{name}.html"', f'href="#{name}"')
+            body = body.replace(f'href="{name}.html#', 'href="#')
         for name in IMAGES:
             path = f"images/{name}.png"
             if f'src="{path}"' in body:

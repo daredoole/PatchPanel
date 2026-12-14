@@ -66,7 +66,9 @@ If you do nothing, the pending request expires. An unattended reminder never reb
 
 ## Review Docker and activity reports
 
-A **tag changed** report means the bridge saw a difference for that image tag. It can be a rebuild. **Same tag** does not tell you whether a newer tag exists. Only supported applications have a maintenance action, and each one requires review.
+The first section shows [native container updates](getting-started.md#docker-and-linux-providers). Try **Docker → Install → Confirm install** on the demo page to see a simulated update leave the list. On a real system, check the provider and backup before confirming.
+
+The optional bridge adds a separate image report. A **tag changed** report means the bridge saw a difference for that image tag. It can be a rebuild. **Same tag** does not tell you whether a newer tag exists. Only supported applications have a maintenance action, and each one requires review.
 
 ![Mobile Docker report comparing two image tags](images/docker-phone.png)
 

@@ -77,6 +77,11 @@ try {
   await page.getByText("Music library").waitFor();
   await size(430);
   await shot("docker-phone");
+  await click("Install");
+  await click("Confirm install");
+  await page.getByText(/Installing 50%/).waitFor();
+  await page.getByText(/updated to 4.3.2/).waitFor();
+  assert.equal(await page.getByText("Media indexer", { exact: true }).count(), 0);
   await click("Machines");
   await size(1050);
   await click("Restart");
@@ -154,6 +159,9 @@ try {
   });
   await offline.getByRole("navigation").getByText("Maintenance").click();
   assert(offline.url().endsWith("#maintenance"));
+  await offline.getByRole("link", { name: "native container updates" }).click();
+  assert(offline.url().endsWith("#docker-and-linux-providers"));
+  assert.equal(await offline.locator("#docker-and-linux-providers").count(), 1);
   assert(await offline.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await offline.close();
   assert.deepEqual(violations, []);

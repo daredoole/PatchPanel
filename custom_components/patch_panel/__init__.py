@@ -12,7 +12,7 @@ from homeassistant.exceptions import ConfigEntryError
 DOMAIN = "patch_panel"
 PANEL = "patch-panel"
 STATIC = "/patch_panel_static"
-VERSION = "0.2.0b1"
+VERSION = "0.3.0b1"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -36,7 +36,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         module_url=f"{STATIC}/panel.js?v={VERSION}",
         require_admin=True,
         embed_iframe=False,
-        config={"controls": entry.options.get("controls") is True},
+        config={
+            "controls": entry.options.get("controls") is True,
+            "sources": entry.options.get("sources", {}),
+        },
     )
     return True
 

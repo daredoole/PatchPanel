@@ -2,6 +2,12 @@
 
 The integration runs inside Home Assistant. Install only reviewed releases. It uses bundled assets, Home Assistant’s existing Python dependencies and native dialogs. The admin sidebar and the owner switch are usability controls. Browser code cannot enforce authorization on a separately deployed bridge.
 
+## Native provider installs
+
+Direct installs start disabled. The owner can confirm a single explicitly selected update entity after checking its identity and version. The panel rechecks the current offer, session, provider, device and timestamp at confirmation. It sends only the entity ID and supported version and backup options to Home Assistant’s `update.install` action. An install can interrupt a service. Do not enable providers that reboot automatically or accept untrusted update metadata.
+
+The selection is a UI preference keyed by entity ID. A replacement can reuse an ID. Recheck mappings when changing providers. Pending requests are tracked in one panel instance and cannot serialize other clients. Home Assistant and each provider enforce their own authorizations. Other administrators may be able to install via the regular Home Assistant dialog or service. Removing an item or closing the page cannot cancel an accepted operation.
+
 ## Portable inventory
 
 * Each pairing registers a local POST webhook for five minutes or until first use. A random invitation protects the exchange of an independently generated machine key. Complete the flow only with the verification code from the intended host. Protect the browser session and clipboard. Use a trusted local network and HTTPS when available. Do not expose webhook routes through a public proxy or port forward.

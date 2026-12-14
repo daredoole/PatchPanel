@@ -8,8 +8,8 @@ Use Home Assistant Core **2026.10.4 or later** and an administrator account. Bac
 
 ## Install the beta ZIP
 
-1. Find the **manual installation archive** `patch_panel-0.2.0b1.zip` and its matching `SHA256SUMS`. The source archive also includes development files and has a different directory structure.
-2. Compare the ZIP’s SHA-256 digest with the line for that exact filename. On Linux, run `sha256sum patch_panel-0.2.0b1.zip` in the download folder. If the digest differs, stop and obtain a fresh copy from the maintainer.
+1. Find the **manual installation archive** `patch_panel-0.3.0b1.zip` and its matching `SHA256SUMS`. The source archive also includes development files and has a different directory structure.
+2. Compare the ZIP’s SHA-256 digest with the line for that exact filename. On Linux, run `sha256sum patch_panel-0.3.0b1.zip` in the download folder. If the digest differs, stop and obtain a fresh copy from the maintainer.
 3. Open the directory that contains Home Assistant’s `configuration.yaml`. If a `custom_components/patch_panel` folder already exists, back it up first.
 4. Extract the ZIP **beside** `configuration.yaml`. The ZIP already contains `custom_components`. Check that the directory has only one level with that name.
 5. Plan for a brief interruption and follow Home Assistant’s restart prompt when ready. A browser reload alone cannot load newly installed Python code.
@@ -40,7 +40,7 @@ Once the [public repository](https://github.com/daredoole/PatchPanel) is availab
 2. Leave **Allow owner requests to my existing fleet bridge** unchecked. The regular update list needs no bridge permissions.
 3. Finish setup and open **Patch Panel** in the sidebar. Its path is `/patch-panel`. There is one integration entry per Home Assistant instance.
 
-![Light mode showing two native Home Assistant update entities with Review buttons](images/first-run.png)
+![Light mode showing four native Home Assistant update entities with Review buttons](images/first-run.png)
 
 ## Review your first update
 
@@ -51,6 +51,18 @@ The example shows a weather station on version 1.9 with version 2.0 available. S
 - **Light** and **Dark** change the appearance for this browser. The screenshot uses light mode.
 
 If there are no update entities, the list can be empty even when another machine on the network needs an update. Patch Panel reads Home Assistant state and does not scan your network.
+
+## Docker and Linux providers
+
+Start with an existing Home Assistant [update entity](https://www.home-assistant.io/integrations/update/). An image sensor or a paired machine can report changes without offering an install action. Patch Panel never connects to the Docker socket.
+
+1. Open **Docker → Configure providers** or **Inventory → Configure providers**. Choose **Configure** on the integration page, check **Configure Docker and Linux update providers**, leave the other fields alone and submit.
+2. Select each entity in one group. Docker updates appear under **Docker** and Linux updates under **Inventory**. All remain visible under **Home Assistant**. Recognized Docker platforms and MQTT entities named `update.wud_…` can appear automatically for review.
+3. Leave the final field empty to start. Select **Review** and check the provider, target and release notes. Only opt in a trusted provider that will never reboot the machine automatically. Return to the form and select that entity again in the last field. Save. The bridge switch is independent.
+4. As the Home Assistant owner, select **Install**. Check the entity ID and version. When supported, Patch Panel requests the exact version and a backup. Otherwise the provider can install its latest version and you may need a separate backup. **Confirm install** calls [update.install](https://www.home-assistant.io/actions/update.install/) for that one entity. The prompt expires after two minutes.
+5. Watch the version and progress. Success requires the provider to report the expected installed version and no pending update. Use **Show all** to find completed items. If the result stays unverified, inspect the provider before retrying. The panel never retries automatically.
+
+Remove an entity from the final field to hide its direct install button. Changes apply to this panel. Home Assistant permissions still govern the native dialog and other clients. Recheck selections after replacing or renaming a provider. Maintenance windows do not apply to these manual requests.
 
 ## Pair a Linux machine
 
@@ -70,7 +82,7 @@ python3 -I patch_panel_reporter.py pair https://ha.example.net
 
 ![Read-only inventory showing an APT host, a DNF5 host and a delayed report](images/inventory.png)
 
-Expect a report every five minutes. The panel flags missing reports after 15 minutes. Each check uses the machine’s existing package cache. APT reports a simulated standard upgrade, counts packages from security repositories and checks the restart flag. DNF5 uses cached repositories and leaves security and restart status unknown. Unsupported managers and failed checks have no numeric package count. The reporter cannot refresh indexes, install packages or restart machines.
+Expect a report every five minutes. The panel flags missing reports after 15 minutes. Each check uses the machine’s existing package cache. APT reports a simulated standard upgrade, counts packages from security repositories and checks the restart flag. DNF4, DNF5 and pacman use cached repositories and leave security and restart status unknown. Unsupported managers and failed checks have no numeric package count. The reporter cannot refresh indexes, install packages or restart machines.
 
 To disconnect, stop the reporter, open **Configure**, choose **Disconnect an existing machine** and confirm. This revokes the receiver and removes the device. Delete the local credential file when retiring the machine. To replace an existing local pairing after disconnecting, run `pair --replace` with the address and a fresh invitation.
 
@@ -81,6 +93,7 @@ A bridge is a separate service that reports machine state to Home Assistant and 
 | Access | What to expect |
 | --- | --- |
 | Administrator without a bridge | Native update list and provider dialogs |
+| Owner with selected install providers | Confirm individual supported updates |
 | Administrator with bridge reports | Machine, container and activity reports |
 | Home Assistant owner with controls enabled | Requests the bridge explicitly allows for current targets |
 
