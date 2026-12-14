@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.6.0b1
+
+* Adds optional local Debian and Ubuntu advisory matching to the standalone reporter. Compares epochs, revisions and backports. No new network requests in Home Assistant or the reporter.
+* Shows vendor priority, possible CVE matches, installed and fixed versions and per-machine feed age. Missing or stale evidence stays separate from package update labels.
+* Tests malicious and malformed inputs, report limits, clean installation and upgrades from 0.2.0b1 and 0.5.0b1.
+
 ## 0.5.0b1
 
 * Shows backup availability and machine health in Machines and Automatic Updates for compatible bridges. Rechecks the target and recovery evidence at confirmation.

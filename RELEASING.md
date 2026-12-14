@@ -1,6 +1,6 @@
 # Beta verification
 
-Start with [repository settings](docs/GITHUB.md). The release tag for this beta is `v0.5.0b1`. The draft workflow attests the ZIP, standalone reporter and checksum file. Verify each with `gh attestation verify <file> --repo daredoole/PatchPanel`.
+Start with [repository settings](docs/GITHUB.md). The release tag for this beta is `v0.6.0b1`. The draft workflow attests the ZIP, standalone reporter and checksum file. Verify each with `gh attestation verify <file> --repo daredoole/PatchPanel`.
 
 ## Local checks
 
@@ -40,7 +40,7 @@ The config-entry tests run against Home Assistant 2026.10.4. The second environm
 
 Run `bash tests/installed.sh` from a full Git checkout after building the ZIP. It needs Bash, Git, tar, unzip, sha256sum and the `.current` environment. For a shallow clone, fetch the history through the 0.2 beta first.
 
-The test starts five disposable Home Assistant processes on loopback. It installs the current ZIP from scratch, then tests upgrades from 0.2.0b1 with controls off and 0.4.0b1 with controls on. Each upgrade must preserve pairing and the original controls setting and accept synthetic inventory from both reporter versions. The test checks panel visibility, the served JavaScript, reload and removal. It uses a temporary home directory and never installs packages on a guest.
+The test starts five disposable Home Assistant processes on loopback. It installs the current ZIP from scratch, then tests upgrades from 0.2.0b1 with controls off and 0.5.0b1 with controls on. Each upgrade must preserve pairing and the original controls setting and accept synthetic inventory from both reporter versions. The test checks panel visibility, the served JavaScript, reload and removal. It uses a temporary home directory and never installs packages on a guest.
 
 Tag builds repeat these tests. CI passes the SHA-256 digest of the tested checksum file to the release workflow. Both the independent rebuild and the downloaded artifact must contain exactly the expected ZIP, reporter and checksums. Each stage recomputes the file hashes and compares the checksum file with CI before the draft can be attested. A failed comparison stops the release.
 

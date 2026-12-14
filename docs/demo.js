@@ -128,6 +128,15 @@ const states = {
   },
   "sensor.homelab_packages_21": {
     attributes: {
+      advisories: {
+        source: "ubuntu/noble",
+        published: now() - 3600,
+        total: 2,
+        findings: [
+          ["CVE-2099-9001", "example-lib", "1.2-1", "1.2-2", "high"],
+          ["CVE-2099-9002", "example-utils", "2.0-1", "2.0-2", "medium"],
+        ],
+      },
       packages: ["curl", "libcurl4", "git", "nano"],
       security: ["curl", "libcurl4"],
       checked: data.checked,

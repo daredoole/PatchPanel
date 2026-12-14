@@ -411,6 +411,37 @@ try {
   });
   await click("Security");
   await page.getByText(/0 critical · 1 high/).waitFor();
+  await page.getByText(/No current results/).waitFor();
+  await page.evaluate(() => {
+    window.advisory = (age = 0, total = 2) => {
+      const pkg = states["sensor.homelab_packages_7"];
+      states["sensor.homelab_packages_7"] = {
+        ...pkg,
+        attributes: {
+          ...pkg.attributes,
+          advisories: {
+            source: "ubuntu/noble",
+            published: report.checked - age,
+            total,
+            findings: [
+              ["CVE-2025-1111", "example", "1.0", "2", "unknown"],
+              ["CVE-2025-9999", "example", "1.0", "2", "high"],
+            ],
+          },
+        },
+      };
+      setReport({});
+    };
+    advisory();
+  });
+  await page.getByText("High · CVE-2025-9999").waitFor();
+  const advisories = page.getByText(/ · CVE-/);
+  assert.match(await advisories.first().textContent(), /^High/);
+  await page.evaluate(() => advisory(8 * 86400));
+  await page.getByText(/1 stale/).waitFor();
+  assert.equal(await advisories.count(), 0);
+  await page.evaluate(() => advisory(0, 1));
+  await page.getByText(/No current results/).waitFor();
   await page.getByText("Example check").waitFor();
   assert.equal(await page.locator("b").count(), 0);
   await click("Details");

@@ -104,6 +104,10 @@ try {
     });
   assert((await layout()).side);
   if (capture) await page.locator("section[aria-label]").screenshot({ path: "docs/preview.png" });
+  await click("Security");
+  await page.getByText("High · CVE-2099-9001").waitFor();
+  await shot("advisories");
+  await click("Machines");
   await size(430);
   assert((await layout()).bottom);
   await shot("machines-phone");
@@ -191,7 +195,7 @@ try {
   await offline.context().setOffline(true);
   await offline.goto(new URL("../_site/PatchPanel-guide.html", import.meta.url).href);
   assert.equal(await offline.locator("article").count(), 3);
-  assert.equal(await offline.locator("main img").count(), 8);
+  assert.equal(await offline.locator("main img").count(), 9);
   await offline.locator("main img").evaluateAll(async (images) => {
     for (const img of images) {
       if (!img.src.startsWith("data:image/png;base64,"))

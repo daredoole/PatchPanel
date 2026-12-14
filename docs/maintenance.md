@@ -35,6 +35,31 @@ Keep **Machines** open to watch the report change after installation. Completed 
 
 **Cancel** closes the review dialog. **Cancel request** clears the pending selection at the bridge. Neither button reverses a job that has already started.
 
+## Check possible CVE matches
+
+Open **Security → Vendor advisories** on a compatible fleet. Expand **Advisory coverage** to see the release and feed generation time for each running machine. Paired reporters show results in **Inventory** when you supply a local advisory file. The image uses fictional package names and CVE identifiers.
+
+![Vendor version matches ordered by priority on the Security page](images/advisories.png)
+
+1. Check the machine and distribution release. Reported times use your browser’s time zone.
+2. Look up the CVE identifier in the [Debian security tracker](https://security-tracker.debian.org/tracker/) or [Ubuntu security service](https://ubuntu.com/security/cves). Check affected components, vendor backports and whether the fix is available from your configured repositories.
+3. Review the installed and fixed versions. Follow normal update controls. A finding never overrides backup or restart policy.
+
+These are **possible matches**. Debian uses installed source package versions for architecture-independent CVE rules. Ubuntu checks installed binary versions against security notices with a single package criterion. A notice may cover several issues. A release-specific fix may already include a backport. Unrated means the feed supplied no supported priority.
+
+Reports include at most eight matches per machine. Security displays up to 30 across the fleet. The panel excludes delayed reports, feeds at least seven days old and timestamps more than six hours ahead. Missing data, zero matches or a skipped rule cannot establish that a machine is secure. Unfixed vulnerabilities without a supported version test, containers, third-party packages and other distributions need separate review.
+
+### Optional local matching
+
+Use the 0.6 reporter with an official compressed file for the machine’s exact release. Download [Debian OVAL](https://www.debian.org/security/oval/) for bookworm or trixie, or [Ubuntu USN OVAL](https://documentation.ubuntu.com/security/security-updates/oval/) for jammy, noble or resolute. Keep the file current and writable only by a trusted account. This example assumes Debian 12.
+
+```sh
+python3 patch_panel_reporter.py --oval ./oval-definitions-bookworm.xml.bz2 check
+python3 patch_panel_reporter.py --oval ./oval-definitions-bookworm.xml.bz2 once
+```
+
+The same option works before `run`. The reporter never fetches advisory data or submits your package list to a vulnerability service. It uses a fixed local package query and sends bounded results through the existing paired channel. Without this option it retains its previous behavior.
+
 ## Security and tools
 
 Open **Security** to review affected machines, held security candidates and any reported dependency or network findings. Use **Details** to open a specific machine. Repository labels alone cannot establish whether a vulnerability affects your system.

@@ -20,6 +20,7 @@ IMAGES = (
     "inventory",
     "first-run",
     "machines-phone",
+    "advisories",
     "docker-phone",
     "activity-phone",
     "schedule",

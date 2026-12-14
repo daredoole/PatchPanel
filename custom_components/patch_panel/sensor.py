@@ -25,8 +25,35 @@ async def async_setup_entry(
     )
 
 
+def valid_advisories(a: Any) -> bool:
+    if a is None:
+        return True
+    return bool(
+        isinstance(a, dict)
+        and set(a) == {"source", "published", "total", "findings"}
+        and a["source"]
+        in ("debian/bookworm", "debian/trixie", "ubuntu/jammy", "ubuntu/noble", "ubuntu/resolute")
+        and type(a["published"]) is int
+        and 0 < a["published"] < 10**10
+        and isinstance(a["findings"], list)
+        and type(a["total"]) is int
+        and 0 <= a["total"] <= 100000
+        and len(a["findings"]) == min(8, a["total"])
+        and all(
+            isinstance(row, list)
+            and len(row) == 5
+            and all(isinstance(v, str) for v in row)
+            and re.fullmatch(r"CVE-[0-9]{4}-[0-9]{4,12}", row[0])
+            and re.fullmatch(r"[a-z0-9][a-z0-9+.\-]{0,95}", row[1])
+            and all(re.fullmatch(r"[0-9][A-Za-z0-9.+:~\-]{0,121}", v) for v in row[2:4])
+            and row[4] in ("critical", "high", "medium", "unknown", "low", "negligible")
+            for row in a["findings"]
+        )
+    )
+
+
 def valid(d: Any) -> bool:
-    if not isinstance(d, dict) or set(d) != {
+    if not isinstance(d, dict) or set(d) - {"advisories"} != {
         "os",
         "manager",
         "count",
@@ -37,7 +64,8 @@ def valid(d: Any) -> bool:
         return False
     n, s, p = d["count"], d["security"], d["packages"]
     return bool(
-        isinstance(d["os"], str)
+        valid_advisories(d.get("advisories"))
+        and isinstance(d["os"], str)
         and re.fullmatch(r"[A-Za-z0-9 ._()+/-]{1,80}", d["os"])
         and d["manager"] in ("apt", "dnf", "pacman", "unsupported")
         and (d["reboot"] is None or type(d["reboot"]) is bool)
