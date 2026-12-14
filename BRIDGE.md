@@ -12,6 +12,10 @@ Keep the bridge busy until the post-install inventory completes. Use the same pa
 * Optional `sensor.homelab_packages_<id>` attributes include checked, packages and security. Use the same check time as the aggregate. `sensor.homelab_images` contains containers as rows of guest ID, display name, tag and status. Aggregate attributes npm.tools and history contain tool rows and recent jobs respectively. Use public display values only.
 * Activity items contain job, time and status. A tool row contains name, current version, candidate and eligibility.
 
+Optional `npm.tools` rows contain a name, installed version, candidate version and status. Use `eligible` for tools included in a guest upgrade. To offer a direct shortcut from Tools, set `npm.host_id` to the integer ID of that guest. Without a mapping the panel directs the owner to Machines. The shortcut uses the same guest selection, permission checks and confirmation. The panel never constructs a command from a tool name.
+
+Optional `npm.vulns` fields include critical, high and moderate counts. The Security page also reads warnings and failures from `sensor.unifi_security_score` and the count from `sensor.unifi_threats_24h` when present. These sensors grant no permissions.
+
 ## Requests
 
 Restart All uses the same single-guest helpers and never confirms a reboot automatically. Advertise only eligible guests, excluding the bridge itself. For each confirmed restart publish `busy: true` and `active: "restart_<id>"`, then optionally `active: "refresh"` while checking inventory. Finish with a newer check time, the running guest reporting `reboot: false` and the newest history entry first, with `job` equal to `Restart <id>`, `code` equal to `OK` after health checks, and `time` in Unix seconds. Missing or inconsistent evidence stops the queue.

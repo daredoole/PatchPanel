@@ -26,9 +26,14 @@ try {
         body: '<style>body{margin:0;height:100vh}</style><ha-patch-panel></ha-patch-panel><script type="module" src="/panel.js"></script>',
       });
     const path = url.pathname.slice(1);
-    if (!["panel.js", "policy.js", "panel.css"].includes(path)) return route.abort();
+    if (!["panel.js", "policy.js", "panel.css", "waves.svg", "update.svg"].includes(path))
+      return route.abort();
     return route.fulfill({
-      contentType: path.endsWith("js") ? "text/javascript" : "text/css",
+      contentType: path.endsWith("js")
+        ? "text/javascript"
+        : path.endsWith("svg")
+          ? "image/svg+xml"
+          : "text/css",
       body: fs.readFileSync("custom_components/patch_panel/frontend/" + path),
     });
   });
@@ -93,6 +98,9 @@ try {
     };
   });
   await page.getByText(/Unavailable ·/).waitFor();
+  await click("Unavailable");
+  await page.getByText(/Unavailable ·/).waitFor();
+  await click("Clear filter");
   await click("Inventory");
   await page.getByText("Add your first Linux machine").waitFor();
   assert.equal(
@@ -331,6 +339,51 @@ try {
   assert.equal(await page.locator("summary").count(), 0);
   await patch({});
   await click("All · 2");
+  await click("Offline · 1");
+  assert.match(await page.locator("summary").textContent(), /Backup/);
+  await click("All · 2");
+  await page.evaluate(() => {
+    states["sensor.unifi_security_score"] = {
+      state: "81",
+      attributes: {
+        checks: [
+          { check: "Example check", status: "warn", detail: "<b>Review this</b>" },
+          { check: "Other check", status: "fail", detail: "Review settings" },
+          { check: "Passing check", status: "ok" },
+        ],
+      },
+    };
+    states["sensor.unifi_threats_24h"] = { state: "2" };
+    setReport({
+      npm: {
+        tools: [["Sample", "1", "2", "eligible"]],
+        vulns: { high: 1, moderate: 2, critical: 0 },
+      },
+      hosts: report.hosts.map((g) => ({
+        ...g,
+        index: report.checked - 180000,
+        review_failed: true,
+      })),
+    });
+  });
+  await click("Security");
+  await page.getByText(/0 critical · 1 high/).waitFor();
+  await page.getByText("Example check").waitFor();
+  assert.equal(await page.locator("b").count(), 0);
+  await click("Details");
+  await page.getByText(/Index may be stale/).waitFor();
+  await click("Security");
+  await click("View tools");
+  await page.getByText("Sample", { exact: true }).waitFor();
+  await click("Review machines");
+  await click("Security");
+  await click("Review affected machines");
+  await click("All · 2");
+  await page.locator("summary").first().click();
+  await click("Docker");
+  await click("Changes only");
+  await click("All containers");
+  await click("Machines");
   await page.locator("summary").first().click();
   assert.equal(await page.getByRole("button", { name: "Restart", exact: true }).count(), 0);
   await page.evaluate(() => {
@@ -430,7 +483,16 @@ try {
   await click("Dark");
   for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 850 });
-    for (const tab of ["Home Assistant", "Machines", "Docker", "Automatic Updates", "Activity"]) {
+    for (const tab of [
+      "Home Assistant",
+      "Machines",
+      "Docker",
+      "Automatic Updates",
+      "Activity",
+      "Security",
+      "Tools",
+      "Inventory",
+    ]) {
       await click(tab);
       const bad = await page.evaluate(() =>
         Array.from(card.shadowRoot.querySelectorAll("main,section,.row,button,.line"))
@@ -669,6 +731,36 @@ try {
   assert.equal(await page.locator("dialog[open]").count(), 0);
   assert.deepEqual(await queueCalls(), ["restart_7"]);
   console.log("Restart queue checks passed");
+  // Exercise the Core action with a synthetic service only.
+  await page.evaluate(() => {
+    resetReport();
+    window.coreCalls = [];
+    card.hass = {
+      ...card.h,
+      services: { homeassistant: { restart: {} } },
+      callService: async (...args) => coreCalls.push(args),
+    };
+    card.change("Home Assistant");
+  });
+  await click("Restart Core");
+  await click("Cancel");
+  await click("Restart Core");
+  await page.evaluate(() => {
+    card.hass = { ...card.h, user: { is_admin: true, is_owner: false } };
+  });
+  await click("Restart Core now");
+  assert.deepEqual(await page.evaluate(() => coreCalls), []);
+  assert.equal(await page.getByRole("button", { name: "Restart Core", exact: true }).count(), 0);
+  await page.evaluate(() => {
+    card.hass = { ...card.h, user: { is_admin: true, is_owner: true } };
+  });
+  await click("Restart Core");
+  await page.clock.fastForward(61000);
+  await click("Restart Core now");
+  assert.deepEqual(await page.evaluate(() => coreCalls), []);
+  await click("Restart Core");
+  await click("Restart Core now");
+  assert.deepEqual(await page.evaluate(() => coreCalls), [["homeassistant", "restart", {}]]);
   await page.evaluate(() => card.remove());
   assert.deepEqual(errors, []);
   assert.deepEqual(outbound, []);

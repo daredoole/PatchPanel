@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Set up Patch Panel",
-        "description": "Add the admin sidebar and discover Home Assistant updates. For encrypted, read-only Linux inventory, leave controls off and choose Configure after setup.",
+        "description": "Add the admin sidebar and discover Home Assistant updates. For encrypted, read-only Linux inventory, leave controls off and choose Configure after setup. Bridge controls also enable manual Core restart for the owner.",
         "data": {
           "controls": "Allow owner requests to my existing fleet bridge"
         }
@@ -18,7 +18,7 @@
     "step": {
       "init": {
         "title": "Machines and controls",
-        "description": "To pair a Linux reporter, enter one new machine name below. Leave controls off for read-only pairing. Change the legacy bridge setting separately. Disable saved schedules at that bridge before disconnecting.",
+        "description": "To pair a Linux reporter, enter one new machine name below. Leave controls off for read-only pairing. Bridge controls include manual Core restart for the owner. Change this setting separately. Disable saved schedules at that bridge before disconnecting.",
         "data": {
           "controls": "Allow owner requests to my existing fleet bridge",
           "machine": "Add a machine by name",

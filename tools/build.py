@@ -24,6 +24,8 @@ FILES = (
     "frontend/panel.js",
     "frontend/policy.js",
     "frontend/panel.css",
+    "frontend/update.svg",
+    "frontend/waves.svg",
 )
 
 

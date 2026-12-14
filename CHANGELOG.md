@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.4.0b1
+
+* Brings machine groups, security reports, command-line tools, provider updates and inventory together in one settings panel. Phones use a bottom navigation bar. Dark and light modes include reduced-transparency support.
+* Groups image reports by machine, adds an offline filter and separates held packages from eligible updates. Machine details flag old package indexes.
+* Adds an owner-confirmed Core restart for opted-in, connected bridges. The panel rechecks the owner, bridge and active installs at confirmation. Schedules never restart Core or a guest.
+* Updates the illustrated guides and checks clean installation and upgrades from 0.2.0b1 and 0.3.0b2.
+
 ## 0.3.0b2
 
 * Search Machines by name or ID and filter by packages, security, held packages or restarts. Counts follow the latest report. Restart All still previews the entire eligible fleet and requires confirmation for every guest.

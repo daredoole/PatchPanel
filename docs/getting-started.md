@@ -53,7 +53,7 @@ gh attestation verify patch_panel-0.3.0b2.zip \
 ## Add Patch Panel
 
 1. [Open Patch Panel setup](https://my.home-assistant.io/redirect/config_flow_start/?domain=patch_panel) or open **Settings → Devices & services → Add integration** and search for **Patch Panel**. If you upgraded an existing installation, keep your current entry and pairings.
-2. Leave **Allow owner requests to my existing fleet bridge** unchecked. The regular update list needs no bridge permissions.
+2. Leave **Allow owner requests to my existing fleet bridge** unchecked. The regular update list needs no bridge permissions. Enabling owner requests also makes a separately confirmed Core restart available when the bridge is ready.
 3. Finish setup and open **Patch Panel** in the sidebar. Its path is `/patch-panel`. There is one integration entry per Home Assistant instance.
 
 ![Light mode showing four native Home Assistant update entities with Review buttons](images/first-run.png)

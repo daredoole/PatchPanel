@@ -16,7 +16,7 @@ try {
     const url = new URL(route.request().url());
     if (
       url.origin !== "http://demo.invalid" ||
-      !/^\/(?:images\/)?[a-z-]+\.(?:html|css|png|js)$/.test(url.pathname) ||
+      !/^\/(?:images\/)?[a-z-]+\.(?:html|css|png|js|svg)$/.test(url.pathname) ||
       !fs.existsSync("_site" + url.pathname)
     ) {
       violations.push(url.origin);
@@ -54,7 +54,9 @@ try {
       const article = main.querySelector("article");
       p.style.height =
         Math.ceil(
-          article.getBoundingClientRect().height + parseFloat(getComputedStyle(main).paddingTop) + 32,
+          article.getBoundingClientRect().height +
+            parseFloat(getComputedStyle(main).paddingTop) +
+            parseFloat(getComputedStyle(main).paddingBottom),
         ) + "px";
     });
   }
@@ -65,7 +67,9 @@ try {
     p.tab = undefined;
     p.hass = {
       ...p.h,
-      states: Object.fromEntries(Object.entries(p.h.states).filter(([id]) => id.startsWith("update."))),
+      states: Object.fromEntries(
+        Object.entries(p.h.states).filter(([id]) => id.startsWith("update.")),
+      ),
     };
   });
   assert.equal(await page.getByRole("button", { name: "Machines" }).count(), 0);
@@ -87,8 +91,21 @@ try {
   await shot("inventory");
   await click("Machines");
   await size(1050);
+  await page.mouse.move(0, 0);
+  const layout = () =>
+    panel.evaluate((p) => {
+      const nav = p.shadowRoot.querySelector("nav").getBoundingClientRect();
+      const main = p.shadowRoot.querySelector("main").getBoundingClientRect();
+      const last = p.shadowRoot.querySelector(".foot").getBoundingClientRect();
+      return {
+        side: nav.right <= main.left + 1 && Math.abs(nav.top - main.top) < 1,
+        bottom: nav.top > last.bottom && nav.bottom <= main.bottom,
+      };
+    });
+  assert((await layout()).side);
   if (capture) await page.locator("section[aria-label]").screenshot({ path: "docs/preview.png" });
   await size(430);
+  assert((await layout()).bottom);
   await shot("machines-phone");
   await click("Docker");
   await page.getByText("Music library").waitFor();
@@ -159,7 +176,10 @@ try {
   for (const link of projectLinks) {
     assert(readme.includes(link), "Missing README link " + link);
     for (const file of ["_site/getting-started.html", "_site/PatchPanel-guide.html"]) {
-      assert(fs.readFileSync(file, "utf8").includes('href="' + link + '"'), file + " missing " + link);
+      assert(
+        fs.readFileSync(file, "utf8").includes('href="' + link + '"'),
+        file + " missing " + link,
+      );
     }
   }
   const local = [...readme.matchAll(/(?:\]\(|(?:src|href)=")([^)"#]+)/g)]
