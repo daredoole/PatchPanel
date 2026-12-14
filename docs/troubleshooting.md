@@ -6,7 +6,8 @@ If a request times out, check the last bridge result and the guest’s current s
 
 | Symptom | What to check |
 | --- | --- |
-| Marketplace only offers main | A prerelease may be hidden. For a new installation, follow the [ZIP instructions](getting-started.md) to use the published beta. Keep existing managed installations under their package manager. |
+| Marketplace only offers main or a commit | Show prereleases for the Patch Panel repository and refresh its information. Verify the version tag before installing. Keep existing managed installations under their package manager. |
+| Marketplace shows the new version but the page still looks old | An installed upgrade needs a Home Assistant Core restart to load. Once Core is back, refresh the browser. |
 | Patch Panel is missing from Add integration | Verify the Core version and the location of `custom_components/patch_panel/manifest.json`. Check for a nested directory and confirm Home Assistant loaded the component after installation. |
 | Setup reports an existing entry | Open the existing entry under Devices & services. Only one entry is supported. |
 | Setup reports a panel conflict | Another panel occupies `/patch-panel`. Identify its owner before changing either integration. |
@@ -20,7 +21,7 @@ If a request times out, check the last bridge result and the guest’s current s
 
 **Waiting or delayed.** Run `python3 -I patch_panel_reporter.py once` as the original user. The reporter reads an owner-only file at `~/.config/patch-panel/machine.json`. Keep it private. After a reload, wait for the next report. A machine with no supported cache can report without a numeric count. Run `check` locally to inspect the result.
 
-**Review appears without Install.** Verify that the owner is signed in and the same entity is selected in both a group and the install field under [Configure providers](getting-started.md#docker-and-linux-providers). Direct installation requires a registered provider, distinct installed and available versions and install support. Firmware, Home Assistant system updates, HACS, skipped versions and active jobs stay in review. A busy bridge or disconnected session also blocks the button.
+**Review appears without Install.** Verify that the owner is signed in and the same entity is selected in both a group and the install field under [Configure providers](getting-started.md#docker-and-linux-providers). Direct installation requires a registered provider, distinct installed and available versions and install support. Firmware, Home Assistant system updates, Marketplace, HACS, skipped versions and active jobs stay in review. A busy bridge or disconnected session also blocks the button.
 
 **The provider accepted an update but the list has not changed.** Look at the entity’s installed version, latest version and progress in Home Assistant. An accepted call can still be running. After 15 minutes without confirmation or active progress, Patch Panel reports an unverified result. Check provider logs before trying again. Reloading the page clears local tracking.
 
