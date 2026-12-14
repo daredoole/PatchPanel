@@ -1,0 +1,73 @@
+# Maintenance windows and guest controls
+
+These examples use a compatible bridge and a fictional media server, guest **21**. The screenshots show sample data. The Home Assistant owner must enable bridge requests in [setup](getting-started.md) before the controls become available.
+
+## Read the machine report
+
+Open **Machines** and expand a guest. Check the name, numeric ID, running state and report time. In the example, the media server has four package candidates. Two of those four carry a security repository label. The stopped backup server has no package count.
+
+![The mobile inventory showing the media server’s package list and restart flag](images/machines-phone.png)
+
+**Refresh** requests a new inventory. The bridge determines how it obtains repository data. A recent inventory may still use cached package lists. Check advisories separately when assessing exposure.
+
+## Update a single guest
+
+1. Check that the machine has a usable backup and that a service interruption is acceptable. An OS update can include eligible tools and can restart individual services.
+2. Select **Update** on that machine. Wait for the bridge to display a pending request and the confirmation deadline.
+3. Select **Review**. Verify the guest ID and action, then choose **Install now**. If the target changed or the request expired, start again with a fresh report.
+4. Open **Activity** and check the result. Confirm that the application is working before proceeding to another guest.
+
+**Cancel** closes the review dialog. **Cancel request** clears the pending selection at the bridge. Neither button reverses a job that has already started.
+
+## Schedule an installation window
+
+In **Automatic Updates**, set the check interval first. Choose 1, 3, 6, 12 or 24 hours, or **Off**. The check interval, automatic installs and restart reminders are three separate settings.
+
+Try this example in the demo. It uses **Eastern time** in the America/New_York time zone.
+
+| Setting | Example |
+| --- | --- |
+| Check for updates | Every 6 hours |
+| Automatic installs | Sunday, 03:00–05:00, Media server · 21 |
+| Restart reminders | Sunday, 05:00–07:00, Media server · 21 |
+
+1. Turn on **Automatic installs**. Choose the start day, two different times and at least one machine.
+2. Turn on **Restart reminders** if you want a separate review period. Select its days, times and guests independently.
+3. Select **Review changes**. Verify every target and the times before choosing **Enable schedule**. Saving authorizes future installs on those guests without another approval.
+4. Wait for **Schedule saved.** Check the status at the top of the panel. If the bridge does not acknowledge the change, [check its status](troubleshooting.md) before retrying.
+
+![Review dialog for a Sunday installation and a separate restart reminder window](images/schedule-review.png)
+
+The saved example looks like this.
+
+![Automatic Updates with both windows enabled for guest 21 and the saved status visible](images/schedule.png)
+
+### What happens during a window?
+
+- The first eligible start is the next window after saving. A Sunday window from 23:00 to 02:00 ends Monday morning.
+- Only selected running guests qualify. A compatible bridge checks package metadata, runs one installation at a time and pauses on failure. A job already in progress can finish after the end time.
+- Docker replacements, the hypervisor and Home Assistant updates stay manual. The install window covers approved guest packages and eligible tools.
+
+## Confirm a restart
+
+A restart reminder reports a guest that still needs a reboot. Select **Select for restart** in the reminder or **Restart** on the machine. Wait for the pending request, then choose **Review**. Confirm the exact guest ID before pressing **Restart now**.
+
+![Restart dialog warning that guest 21 and its services will be interrupted](images/restart.png)
+
+If you do nothing, the pending request expires. An unattended reminder never reboots the guest. After a confirmed restart, check **Activity** and verify the affected services are back.
+
+## Review Docker and activity reports
+
+A **tag changed** report means the bridge saw a difference for that image tag. It can be a rebuild. **Same tag** does not tell you whether a newer tag exists. Only supported applications have a maintenance action, and each one requires review.
+
+![Mobile Docker report comparing two image tags](images/docker-phone.png)
+
+**Activity** shows the latest bridge status, recent jobs and results. The demo labels its actions **Simulated**. A sent request alone does not establish a successful install.
+
+![Activity showing a simulated restart of the media server](images/activity-phone.png)
+
+## Stop automatic installs
+
+Turn off **Automatic installs**, keep or disable reminders as desired, then choose **Review changes → Save schedule**. Wait for acknowledgement and verify **Automatic installs off**. Turning off periodic checks alone leaves saved install windows intact. If you are retiring the bridge, disable both windows and verify its stored plan before disconnecting it.
+
+[Setup](getting-started.md) · [Troubleshooting and recovery](troubleshooting.md)

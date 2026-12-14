@@ -80,8 +80,16 @@ function simulate(domain, action, params) {
       data.pending = key;
       data.expires = now() + 180;
     } else {
-      if (key === "confirm")
-        data.history.unshift({ job: "Demo " + data.pending, status: "Simulated", time: now() });
+      if (key === "confirm") {
+        const restart = data.pending.startsWith("restart_");
+        const id = data.pending.replace(/^restart_/, "");
+        const name = data.hosts.find((host) => String(host.id) === id)?.name;
+        data.history.unshift({
+          job: (restart ? "Restart " : "Update ") + name,
+          status: "Simulated",
+          time: now(),
+        });
+      }
       data.pending = "";
     }
   }

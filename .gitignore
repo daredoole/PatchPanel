@@ -10,3 +10,4 @@ node_modules/
 test-results/
 .preview.png
 _site/
+.docs-venv/

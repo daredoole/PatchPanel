@@ -18,7 +18,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - run: git merge-base --is-ancestor HEAD origin/main && python3 tools/build_site.py
+      - run: git merge-base --is-ancestor HEAD origin/main
+      - run: python3 -m venv .docs-venv && .docs-venv/bin/pip install --require-hashes -r requirements_docs.txt
+      - run: .docs-venv/bin/python tools/build_site.py
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

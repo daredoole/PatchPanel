@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Adds an illustrated setup guide, a maintenance walkthrough and troubleshooting steps to GitHub and the documentation site.
+
 ## 0.1.0b1
 
 * Adds an admin sidebar panel and single-entry configuration flow with automatic local update discovery.

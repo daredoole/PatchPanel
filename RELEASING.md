@@ -22,7 +22,9 @@ node_modules/.bin/playwright install chromium firefox
 node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/policy.test.js
 node tests/browser.js
 BROWSER=firefox node tests/browser.js
-.current/bin/python tools/build_site.py
+uv venv --python 3.14 .docs-venv
+uv pip install --python .docs-venv/bin/python --require-hashes -r requirements_docs.txt
+.docs-venv/bin/python tools/build_site.py
 node tests/site.js
 .current/bin/python tools/build.py
 PYTHONPATH=. .current/bin/python tests/marketplace.py

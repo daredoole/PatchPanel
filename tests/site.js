@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 const browser = await chromium.launch();
 try {
-  const page = await browser.newPage({ viewport: { width: 1050, height: 1100 } });
+  const page = await browser.newPage({
+    viewport: { width: 1050, height: 1100 },
+    locale: "en-US",
+    timezoneId: "America/New_York",
+  });
+  await page.clock.setFixedTime(new Date("2026-11-16T14:30:00Z"));
   const violations = [];
   page.setDefaultTimeout(4000);
   page.on("pageerror", (e) => violations.push(e.message));
@@ -11,7 +16,8 @@ try {
     const url = new URL(route.request().url());
     if (
       url.origin !== "http://demo.invalid" ||
-      !/^\/(?:index\.html|[a-z]+\.(?:css|png|js))$/.test(url.pathname)
+      !/^\/(?:images\/)?[a-z-]+\.(?:html|css|png|js)$/.test(url.pathname) ||
+      !fs.existsSync("_site" + url.pathname)
     ) {
       violations.push(url.origin);
       return route.abort();
@@ -19,22 +25,132 @@ try {
     return route.fulfill({ path: "_site" + url.pathname });
   });
   await page.goto("http://demo.invalid/index.html");
+  const capture = Boolean(process.env.DOC_CAPTURE);
+  const panel = page.locator("ha-patch-panel");
+  async function shot(name, subject = panel) {
+    if (capture)
+      await subject.screenshot({ path: "docs/images/" + name + ".png", animations: "disabled" });
+  }
+  async function size(width) {
+    await page.setViewportSize({ width, height: 1450 });
+    await panel.evaluate((p) => {
+      const main = p.shadowRoot.querySelector("main");
+      main.scrollTop = 0;
+      const article = main.querySelector("article");
+      p.style.height =
+        Math.ceil(
+          article.getBoundingClientRect().height + parseFloat(getComputedStyle(main).paddingTop) + 32,
+        ) + "px";
+    });
+  }
   const click = (name) => page.getByRole("button", { name, exact: true }).first().click();
+  // Reproduce first launch using only the same demo's native update entities.
+  await panel.evaluate((p) => {
+    p.panel = { config: { controls: false } };
+    p.hass = {
+      ...p.h,
+      states: Object.fromEntries(Object.entries(p.h.states).filter(([id]) => id.startsWith("update."))),
+    };
+  });
+  assert.equal(await page.getByRole("button", { name: "Machines" }).count(), 0);
+  await page.getByText("Weather station").waitFor();
+  await click("Light");
+  await size(930);
+  await shot("first-run");
+  await click("Dark");
+  await page.setViewportSize({ width: 1050, height: 1100 });
+  await page.reload();
   await page.locator("summary").first().click();
   await page.getByText("Security · curl, libcurl4").waitFor();
-  if (process.env.DOC_CAPTURE)
-    await page.locator("section[aria-label]").screenshot({ path: "docs/preview.png" });
+  await size(1050);
+  if (capture) await page.locator("section[aria-label]").screenshot({ path: "docs/preview.png" });
+  await size(430);
+  await shot("machines-phone");
+  await click("Docker");
+  await page.getByText("Music library").waitFor();
+  await size(430);
+  await shot("docker-phone");
+  await click("Machines");
+  await size(1050);
   await click("Restart");
   await click("Review");
+  await shot("restart", page.getByRole("dialog"));
   await click("Restart now");
   await page.getByText("Demo only. Nothing was sent.").waitFor();
   await click("Activity");
   await page.getByText("Simulated").waitFor();
+  await size(430);
+  await shot("activity-phone");
   await page.setViewportSize({ width: 375, height: 810 });
   await click("Automatic Updates");
   assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+  await page.getByLabel("Automatic installs", { exact: true }).check();
+  await page.getByLabel("Automatic installs 21").check();
+  await page.getByLabel("Restart reminders", { exact: true }).check();
+  await page.getByLabel("Restart reminders 21").check();
+  await size(985);
+  await click("Review changes");
+  const review = page.getByRole("dialog");
+  assert.match(await review.innerText(), /03:00.*05:00.*Media server/);
+  await shot("schedule-review", review);
+  await click("Enable schedule");
+  await page.getByText("Schedule saved.").waitFor();
+  await page.getByText("Automatic installs on").waitFor();
+  await size(985);
+  await shot("schedule");
+  await page.reload();
+  await click("Automatic Updates");
+  await page.getByText("Automatic installs off").waitFor();
+  for (const title of ["Getting started", "Maintenance", "Troubleshooting"]) {
+    await page.getByRole("link", { name: title, exact: true }).first().click();
+    await page.locator("body.guide h1").waitFor();
+    assert.equal(await page.locator("nav [aria-current=page]").innerText(), title);
+    for (const width of [320, 390, 1024]) {
+      await page.setViewportSize({ width, height: 810 });
+      assert(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        title + " at " + width,
+      );
+    }
+    for (const src of await page
+      .locator("a[href]")
+      .evaluateAll((links) => links.map((a) => a.getAttribute("href"))))
+      if (!src.startsWith("https://")) assert(fs.existsSync("_site/" + src.split("#")[0]), src);
+    await page.locator("main img").evaluateAll(async (images) => {
+      for (const img of images) {
+        img.loading = "eager";
+        await img.decode();
+        if (!img.alt || !img.naturalWidth) throw Error(img.src);
+      }
+    });
+    await page.getByRole("link", { name: "Try the demo" }).click();
+    await page.locator("#demo").waitFor();
+  }
+  const readme = fs.readFileSync("README.md", "utf8");
+  const local = [...readme.matchAll(/(?:\]\(|(?:src|href)=")([^)"#]+)/g)]
+    .map((m) => m[1])
+    .filter((s) => !s.startsWith("https://"));
+  assert(local.filter((s) => s.endsWith(".png")).length >= 6);
+  for (const path of local) assert(fs.existsSync(path), "Missing README target " + path);
+  const offline = await browser.newPage({ viewport: { width: 390, height: 840 } });
+  await offline.context().setOffline(true);
+  await offline.goto(new URL("../_site/PatchPanel-guide.html", import.meta.url).href);
+  assert.equal(await offline.locator("article").count(), 3);
+  assert.equal(await offline.locator("main img").count(), 7);
+  await offline.locator("main img").evaluateAll(async (images) => {
+    for (const img of images) {
+      if (!img.src.startsWith("data:image/png;base64,"))
+        throw Error("External image in standalone guide");
+      img.loading = "eager";
+      await img.decode();
+    }
+  });
+  await offline.getByRole("navigation").getByText("Maintenance").click();
+  assert(offline.url().endsWith("#maintenance"));
+  assert(await offline.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await offline.close();
   assert.deepEqual(violations, []);
-  console.log("Demo passed with no external requests.");
+  console.log("Demo, README links and illustrated guides passed with no external requests.");
 } finally {
   await browser.close();
 }

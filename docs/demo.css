@@ -91,3 +91,130 @@ footer {
     height: 620px;
   }
 }
+.links,
+.guide nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guide {
+  max-width: 920px;
+  line-height: 1.65;
+}
+.guide nav {
+  padding: 8px 0 14px;
+  border-bottom: 1px solid #334463;
+}
+.guide nav a {
+  padding: 7px 12px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.guide nav [aria-current] {
+  background: #153868;
+  color: white;
+}
+.guide h1 {
+  font-size: clamp(34px, 5vw, 52px);
+  margin-top: 40px;
+}
+.guide h2 {
+  margin: 38px 0 12px;
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.guide main {
+  color: #cbd8ed;
+  overflow-wrap: anywhere;
+}
+.guide p {
+  max-width: 100%;
+  color: inherit;
+}
+.guide h1,
+.guide h2,
+.guide h3,
+.guide strong {
+  color: #f4f8ff;
+}
+.guide main a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guide main img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 24px auto;
+  border-radius: 18px;
+  border: 1px solid #324d71;
+  box-shadow: 0 8px 24px #0003;
+}
+.guide li {
+  margin-bottom: 11px;
+  padding-left: 4px;
+}
+.guide pre,
+.guide code {
+  background: #111f36;
+  color: #bee3ff;
+}
+.guide code {
+  padding: 0.12em 0.3em;
+  border-radius: 4px;
+  font-size: 0.91em;
+}
+.guide pre {
+  padding: 16px;
+  border-radius: 14px;
+  overflow-x: auto;
+}
+.guide pre code {
+  padding: 0;
+}
+.guide table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: left;
+}
+.guide td,
+.guide th {
+  padding: 12px 14px;
+  vertical-align: top;
+  border-bottom: 1px solid #334463;
+}
+.guide tr > :first-child {
+  width: 33%;
+}
+.guide th {
+  background: #152943;
+  color: white;
+}
+@media (max-width: 550px) {
+  .guide td,
+  .guide th {
+    padding: 10px 6px;
+    font-size: 14px;
+  }
+  .guide nav a {
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+  .guide ol,
+  .guide ul {
+    padding-left: 22px;
+  }
+  .guide header {
+    font-size: 14px;
+  }
+  .links a {
+    font-size: 14px;
+    padding: 8px 12px;
+  }
+}
+
+.guide article {
+  scroll-margin-top: 28px;
+}

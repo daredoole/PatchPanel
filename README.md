@@ -1,50 +1,59 @@
-<p align="center"><img src="custom_components/patch_panel/brand/icon.png" width="96" alt=""></p>
+<p align="center"><img src="custom_components/patch_panel/brand/icon.png" width="88" alt=""></p>
 <h1 align="center">Patch Panel</h1>
-<p align="center">Review updates, schedule maintenance and confirm guest restarts from Home Assistant.</p>
-<p align="center"><a href="https://github.com/daredoole/PatchPanel/actions/workflows/ci.yml">CI</a> · <a href="https://github.com/daredoole/PatchPanel/actions/workflows/security.yml">Security checks</a> · <a href="https://github.com/daredoole/PatchPanel/releases">Releases</a> · <a href="https://github.com/sponsors/daredoole">Sponsor</a></p>
+<p align="center"><strong>Home Assistant updates and homelab maintenance in one sidebar.</strong></p>
+<p align="center">Home Assistant 2026.10.4+ &nbsp; · &nbsp; Beta 0.1.0b1 &nbsp; · &nbsp; <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="#installation">Install</a> &nbsp; · &nbsp; <a href="docs/getting-started.md">First run</a> &nbsp; · &nbsp; <a href="docs/maintenance.md">Maintenance windows</a> &nbsp; · &nbsp; <a href="docs/troubleshooting.md">Troubleshooting</a> &nbsp; · &nbsp; <a href="https://github.com/sponsors/daredoole">Sponsor</a></p>
 
-![Patch Panel showing the sample guest inventory and package details](docs/preview.png)
+Patch Panel finds the updates your Home Assistant integrations already report. Review installed and available versions, search by device name, and open the provider’s update dialog. No YAML, credentials or agent are needed for this view.
 
-## What you get
-
-| On first setup | With a trusted fleet bridge |
-| --- | --- |
-| Automatic discovery of Home Assistant updates | Package and Docker reports by machine |
-| Search and native update dialogs | Guarded single-guest operations |
-| Admin-only sidebar with light and dark modes | Maintenance windows and manual restart reminders |
-
-The [interactive demo](https://daredoole.github.io/PatchPanel/) runs entirely on sample data after the first Pages deployment.
-
-A local Home Assistant sidebar for reviewing updates and managing a compatible fleet bridge. Beta 0.1.0b1 requires Home Assistant 2026.10.4 or later.
+![Patch Panel in light mode showing available updates for a weather station and a garage camera](docs/images/first-run.png)
 
 ## Installation
 
-1. Install Patch Panel through **Settings → Marketplace** once the repository is published. For a local beta, verify the checksum, then unpack the manual ZIP into your Home Assistant configuration directory. It contains `custom_components/patch_panel/`. Back up any existing copy first. Follow Home Assistant's prompt to restart when you are ready.
-2. Open **Settings → Devices & services → Add integration → Patch Panel**. Leave bridge controls off for normal setup. No passwords, network addresses, YAML or dashboard resources are needed.
-3. Open **Patch Panel** in the admin sidebar. The panel discovers existing `update.*` entities. Choose **Review** for the provider’s native dialog. Capabilities and install behavior depend on that provider. Use **Show all** for skipped, current or unavailable items.
+1. **Install the component.** For this beta, verify `patch_panel-0.1.0b1.zip` against `SHA256SUMS` and extract it into your Home Assistant configuration directory. The result should be `config/custom_components/patch_panel/manifest.json`. [Detailed installation and Marketplace instructions](docs/getting-started.md).
+2. **Add the integration.** After Home Assistant loads the component, open **Settings → Devices & services → Add integration → Patch Panel**. Leave **Allow owner requests to my existing fleet bridge** off for native updates.
+3. **Open Patch Panel** as an administrator. Select **Review** to see the provider’s options. Use **Show all** if the available list is empty.
 
-### Optional fleet bridge
+## Add your homelab
 
-An existing compatible bridge adds machine reports, operating system packages, security repository counts, Docker metadata, command-line tools and activity. **Configure → Allow owner requests** enables supported manual requests and maintenance windows. The bridge must independently verify owner identity, local policy and target state. Read [the bridge contract](BRIDGE.md) before enabling it.
+An existing [compatible bridge](BRIDGE.md) adds the machine inventory below. The bridge reports package and Docker changes and decides which actions are permitted. Patch Panel does not install a host agent or connect to machines over SSH.
 
-Only a separately operated bridge can install guest packages or restart a guest. This distribution contains no agent, shell, SSH client, scanner, Docker socket or remote command endpoint. It does not provision hosts. The Home Assistant panel never schedules a reboot. Other providers may restart services or devices as part of their own installs.
+![Dark mode machine inventory with four package updates on the media server, two security candidates, and a stopped backup server](docs/preview.png)
 
-## Maintenance
+| What you want to do | Where to go |
+| --- | --- |
+| Inspect packages or check a restart flag | **Machines** → expand a guest |
+| Check a container image tag | **Docker** → find the guest and container |
+| Plan package installations and reboot reminders | **Automatic Updates** → **Review changes** |
+| Check what happened after a request | **Activity** → compare the job, time and result |
 
-The bridge schedule uses Eastern time. Choose check frequency, days, times and targets independently for installs and restart reminders. Review before saving and wait for acknowledgement. The selected day is the start day of an overnight window. A job can finish after closing. Review backup readiness before enabling unattended installs. A reminder always requires a separate restart request and confirmation.
+### On your phone
 
-Disable automatic installs on the bridge and verify the saved settings **before** removing the integration or disabling controls. A bridge can continue executing a previously authorized schedule without this panel.
+| Docker image reports | Recent activity |
+| :---: | :---: |
+| ![Mobile Docker report showing one changed image tag and one matching tag](docs/images/docker-phone.png) | ![Mobile activity view showing a simulated restart and inventory check](docs/images/activity-phone.png) |
 
-## Recovery
+### Decide when updates run
 
-A blank panel after updating may need a browser reload. If a panel already occupies `/patch-panel`, setup stops instead of replacing it. An unavailable report leaves native update entities accessible. On a missing acknowledgement, inspect the bridge's activity before retrying.
+The owner can select days, times and machines separately for installations and restart reminders. The example below allows Sunday package installs on one media server. **Every guest restart still needs a separate confirmation.** Services may restart during package installation.
 
-To roll back, first disable any schedules at the bridge and wait for running work to finish. Remove the integration entry. Restore the earlier component directory or remove the new directory during planned maintenance. Follow Home Assistant's restart prompt. The static assets remain served until restart. Removing the panel does not undo installed updates.
+| Review the recurring schedule | Confirm one guest restart |
+| :---: | :---: |
+| ![Schedule review showing Sunday installs from 03:00 to 05:00 Eastern and reminders from 05:00 to 07:00](docs/images/schedule-review.png) | ![Manual restart confirmation for guest 21 with Cancel and Restart now buttons](docs/images/restart.png) |
 
-See [security](SECURITY.md) and [release checks](RELEASING.md).
+[Follow the illustrated maintenance walkthrough](docs/maintenance.md) to set up a window, cancel a request or pause installs. **Disable saved schedules at the bridge before disconnecting it or removing the integration.**
+
+## Documentation
+
+- [Getting started](docs/getting-started.md) covers installation, permissions and the first update check.
+- [Maintenance](docs/maintenance.md) covers package reports, image tags, owner confirmation and schedules.
+- [Troubleshooting and recovery](docs/troubleshooting.md) covers missing actions, stale reports and rollback.
+- [Bridge contract](BRIDGE.md) and [security model](SECURITY.md) describe the trust boundary and supported entities.
+
+All pictures use sample data. Try the [interactive demo](https://daredoole.github.io/PatchPanel/) after the first Pages deployment, or [run it locally](CONTRIBUTING.md).
 
 ## Community
 
-Read the [contributing guide](CONTRIBUTING.md), [changelog](CHANGELOG.md) and [MIT license](LICENSE). Report suspected security problems [privately](SECURITY.md).
+[Contribute](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Release checks](RELEASING.md) · [CI](https://github.com/daredoole/PatchPanel/actions/workflows/ci.yml) · [Security checks](https://github.com/daredoole/PatchPanel/actions/workflows/security.yml)
 
-If Patch Panel saves you time, you can [sponsor daredoole on GitHub](https://github.com/sponsors/daredoole) or [buy a coffee](https://buymeacoffee.com/daredoole).
+Report sensitive issues [privately](SECURITY.md). If Patch Panel saves you time, you can [sponsor daredoole on GitHub](https://github.com/sponsors/daredoole) or [buy a coffee](https://buymeacoffee.com/daredoole).

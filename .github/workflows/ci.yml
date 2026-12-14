@@ -21,7 +21,7 @@ jobs:
           python-version: "3.14"
       - run: uv venv && uv pip install ruff==0.17.6
       - run: .venv/bin/ruff check custom_components tests tools && .venv/bin/ruff format --check custom_components tests tools
-      - run: python tools/build.py && python tools/build_site.py
+      - run: python tools/build.py
       - run: node --check custom_components/patch_panel/frontend/panel.js && node --check custom_components/patch_panel/frontend/policy.js
 
   home-assistant:
@@ -67,4 +67,5 @@ jobs:
       - run: node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/policy.test.js
       - run: node_modules/.bin/playwright install --with-deps chromium firefox
       - run: node tests/browser.js && BROWSER=firefox node tests/browser.js
-      - run: python3 tools/build_site.py && node tests/site.js
+      - run: python3 -m venv .docs-venv && .docs-venv/bin/pip install --require-hashes -r requirements_docs.txt
+      - run: .docs-venv/bin/python tools/build_site.py && node tests/site.js
