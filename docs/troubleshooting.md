@@ -6,6 +6,7 @@ If a request times out, check the last bridge result and the guest’s current s
 
 | Symptom | What to check |
 | --- | --- |
+| Marketplace only offers main | A prerelease may be hidden. For a new installation, follow the [ZIP instructions](getting-started.md) to use the published beta. Keep existing managed installations under their package manager. |
 | Patch Panel is missing from Add integration | Verify the Core version and the location of `custom_components/patch_panel/manifest.json`. Check for a nested directory and confirm Home Assistant loaded the component after installation. |
 | Setup reports an existing entry | Open the existing entry under Devices & services. Only one entry is supported. |
 | Setup reports a panel conflict | Another panel occupies `/patch-panel`. Identify its owner before changing either integration. |

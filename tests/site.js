@@ -25,6 +25,21 @@ try {
     return route.fulfill({ path: "_site" + url.pathname });
   });
   await page.goto("http://demo.invalid/index.html");
+  const releases = "https://github.com/daredoole/PatchPanel/releases";
+  const release = await page.getByRole("link", { name: /Get the beta/ }).getAttribute("href");
+  const version = release.split("/tag/v").at(-1);
+  assert.match(version, /^\d+\.\d+\.\d+b\d+$/);
+  assert.equal(release, releases + "/tag/v" + version);
+  const downloads = ["patch_panel-" + version + ".zip", "patch_panel_reporter.py", "SHA256SUMS"];
+  const projectLinks = [
+    release,
+    ...downloads.map((name) => releases + "/download/v" + version + "/" + name),
+    "https://my.home-assistant.io/redirect/config_flow_start/?domain=patch_panel",
+  ];
+  for (const width of [320, 390, 1050]) {
+    await page.setViewportSize({ width, height: 1100 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
   const capture = Boolean(process.env.DOC_CAPTURE);
   const panel = page.locator("ha-patch-panel");
   async function shot(name, subject = panel) {
@@ -139,6 +154,12 @@ try {
     await page.locator("#demo").waitFor();
   }
   const readme = fs.readFileSync("README.md", "utf8");
+  for (const link of projectLinks) {
+    assert(readme.includes(link), "Missing README link " + link);
+    for (const file of ["_site/getting-started.html", "_site/PatchPanel-guide.html"]) {
+      assert(fs.readFileSync(file, "utf8").includes('href="' + link + '"'), file + " missing " + link);
+    }
+  }
   const local = [...readme.matchAll(/(?:\]\(|(?:src|href)=")([^)"#]+)/g)]
     .map((m) => m[1])
     .filter((s) => !s.startsWith("https://"));
