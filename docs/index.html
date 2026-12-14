@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Patch Panel · Home Assistant updates</title>
+    <link rel="icon" href="./icon.png" />
+    <link rel="stylesheet" href="./demo.css" />
+    <script type="module" src="./demo.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="https://github.com/daredoole/PatchPanel"
+        ><img src="icon.png" alt="" width="36" height="36" />Patch Panel</a
+      ><a href="https://github.com/sponsors/daredoole">♡ Sponsor</a>
+    </header>
+    <main>
+      <h1>Your homelab’s update desk.</h1>
+      <p>
+        See which machines need attention, review packages and plan maintenance from Home Assistant. You
+        confirm every guest restart.
+      </p>
+      <div class="links">
+        <a href="https://github.com/daredoole/PatchPanel#installation">Install guide ↗</a
+        ><a href="https://github.com/daredoole/PatchPanel">GitHub ↗</a>
+      </div>
+      <section aria-label="Interactive demonstration">
+        <div class="bar"><b>Interactive demo</b><span>Sample data · No live actions</span></div>
+        <ha-patch-panel></ha-patch-panel>
+      </section>
+      <p id="feedback" role="status">
+        Open a machine or try editing a maintenance window. Changes reset when you reload.
+      </p>
+      <h2>What connects automatically?</h2>
+      <p>
+        Home Assistant update entities appear after setup. Machine inventory, Docker reports, guest
+        controls and scheduling require an independently operated
+        <a href="https://github.com/daredoole/PatchPanel/blob/main/BRIDGE.md">compatible bridge</a>. No
+        agent or SSH key is bundled.
+      </p>
+    </main>
+    <footer>
+      <a href="https://github.com/daredoole/PatchPanel/security/policy">Security</a> ·
+      <a href="https://github.com/daredoole/PatchPanel/discussions">Discussions</a> ·
+      <a href="https://buymeacoffee.com/daredoole">Buy me a coffee</a>
+    </footer>
+  </body>
+</html>

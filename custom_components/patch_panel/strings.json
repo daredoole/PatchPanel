@@ -1,0 +1,28 @@
+{
+  "title": "Patch Panel",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Patch Panel",
+        "description": "Discover Home Assistant update entities and add an admin sidebar panel. No hosts are scanned. Leave bridge controls off unless you operate a trusted compatible bridge. You can enable them later in Configure.",
+        "data": {
+          "controls": "Allow owner requests to my existing fleet bridge"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Patch Panel is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Fleet bridge",
+        "description": "Enable only for a trusted bridge with owner checks. Turning this off hides controls after reload. Disable saved schedules on the bridge before disconnecting.",
+        "data": {
+          "controls": "Allow owner requests to my existing fleet bridge"
+        }
+      }
+    }
+  }
+}

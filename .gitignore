@@ -1,0 +1,12 @@
+.venv/
+.current/
+__pycache__/
+.*cache/
+.coverage*
+dist/
+node_modules/
+*.log
+*.pyc
+test-results/
+.preview.png
+_site/

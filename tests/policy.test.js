@@ -1,0 +1,224 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  permitted,
+  ready,
+  dispatch,
+  validPlan,
+  PLAN,
+  PREFIX,
+  SENSOR,
+} from "../custom_components/patch_panel/frontend/policy.js";
+
+const t = 100000;
+const plan = {
+  c: 6,
+  v: 2,
+  u: [true, "17", "23:59", "00:00", ["7"]],
+  r: [true, "3", "09:00", "11:00", ["7"]],
+};
+function fixture() {
+  const host = { id: 7, name: "compute", status: "running", policy: "apply" };
+  const a = {
+    pending: "",
+    allowed: ["7", "restart_7", "scrypted", "immich"],
+    heartbeat: t,
+    checked: t - 2,
+    busy: false,
+    failed: false,
+    hosts: [host],
+    max_age: 25200,
+    schedule: { plan: { v: 1 } },
+  };
+  const calls = [];
+  const states = { [SENSOR]: { attributes: a }, [PLAN]: {} };
+  for (const k of [...a.allowed, "confirm", "cancel", "refresh"]) states[PREFIX + k] = {};
+  return {
+    h: {
+      user: { is_admin: true, is_owner: true },
+      connected: true,
+      states,
+      callService: (...args) => calls.push(args),
+    },
+    a,
+    host,
+    calls,
+    states,
+  };
+}
+test("only the connected owner can request actions with explicit opt-in", () => {
+  const { h, a, states, calls } = fixture();
+  assert(ready(h, true, t));
+  for (const end of [false, undefined, 1, "true"]) assert(!ready(h, end, t));
+  for (const user of [undefined, { is_admin: true }, { is_owner: true }]) {
+    assert.throws(() => dispatch({ ...h, user }, true, { key: "refresh" }, t));
+  }
+  assert(!ready({ ...h, connected: false }, true, t));
+  delete states[SENSOR];
+  assert(!ready(h, true, t));
+  states[SENSOR] = { attributes: a };
+  for (const heartbeat of [null, "1", NaN, t - 380, t + 10])
+    assert(!ready({ ...h, states: { [SENSOR]: { attributes: { ...a, heartbeat } } } }, true, t));
+  a.busy = true;
+  assert(!permitted(h, true, "refresh", t));
+  assert.equal(calls.length, 0);
+});
+test("restrict the target set even when supplied data is inconsistent", () => {
+  const { h, a, host, calls, states } = fixture();
+  for (const key of [
+    7,
+    null,
+    "0",
+    "all",
+    "confirm",
+    "bad",
+    "restart_all",
+    "07",
+    "restart_0",
+    "7.0",
+    "7 ",
+    "restart_7_7",
+    "9",
+  ]) {
+    a.allowed.push(key);
+    states[PREFIX + key] = {};
+    assert.throws(() => dispatch(h, true, { key }, t));
+  }
+  assert(!permitted(h, true, "8", t));
+  assert(!permitted(h, true, "cancel", t));
+  for (const key of ["restart_7", "7", "immich", "scrypted", "refresh"])
+    assert(permitted(h, true, key, t));
+  for (const attr of [
+    { failed: true },
+    { checked: t + 20 },
+    { checked: t - 25200 },
+    { checked: null },
+    { max_age: null },
+    { max_age: 0 },
+    { allowed: [] },
+    { allowed: null },
+    { hosts: [host, host] },
+    { hosts: [null, {}] },
+    { hosts: null },
+  ]) {
+    assert(
+      !permitted(
+        { ...h, states: { ...states, [SENSOR]: { attributes: { ...a, ...attr } } } },
+        true,
+        "7",
+        t,
+      ),
+    );
+  }
+  for (const diff of [
+    { policy: "audit" },
+    { status: "stopped" },
+    { name: null },
+    { name: "" },
+    { name: "x".repeat(140) },
+    { id: -1 },
+    { id: 1e9 },
+    { id: 0 },
+    { id: 8 },
+  ]) {
+    a.hosts = [{ ...host, ...diff }];
+    assert(!permitted(h, true, "7", t));
+  }
+  assert.equal(calls.length, 0);
+});
+test("fresh confirmation stays bound to action, inventory and expiry", () => {
+  const { h, a, calls, states } = fixture();
+  const key = "restart_7",
+    req = { key, confirm: true, checked: a.checked, expires: t + 100.5 };
+  const send = (r) => dispatch(h, true, r, t);
+  send({ key });
+  assert.equal(calls.at(-1)[2].entity_id, PREFIX + key);
+  assert.throws(() => send(req));
+  a.pending = key;
+  a.expires = req.expires;
+  assert.throws(() => send({ key }));
+  assert.throws(() => send({ ...req, key: "cancel" }));
+  assert.throws(() => send({ ...req, key: "refresh" }));
+  assert.throws(() => send({ ...req, checked: 0 }));
+  assert.throws(() => send({ ...req, expires: t + 1 }));
+  assert.throws(() => send({ ...req, key: "7" }));
+  delete states[PREFIX + "confirm"];
+  assert.throws(() => send(req));
+  states[PREFIX + "confirm"] = {};
+  for (const expires of [null, t, t + 181]) {
+    a.expires = expires;
+    assert.throws(() => send({ ...req, expires }));
+  }
+  a.expires = req.expires;
+  send(req);
+  assert.deepEqual(calls.at(-1), ["input_button", "press", { entity_id: PREFIX + "confirm" }]);
+  send({ key: "cancel" });
+  assert.equal(calls.length, 3);
+});
+test("reject stale, malformed and out-of-scope plans", () => {
+  const { h, a, states, calls } = fixture();
+  const send = (p) => dispatch(h, true, { key: "plan", plan: p }, t);
+  for (const patch of [
+    { v: -1 },
+    { v: 1 },
+    { v: "2" },
+    { c: 4 },
+    { extra: "x" },
+    { r: null },
+    { r: [] },
+    { u: "" },
+  ])
+    assert.throws(() => send({ ...plan, ...patch }));
+  for (const [i, v] of [
+    [0, 1],
+    [1, 1],
+    [1, ""],
+    [1, "77"],
+    [1, "71"],
+    [1, "8"],
+    [2, 1],
+    [3, 2],
+    [2, "4:10"],
+    [3, "24:00"],
+    [3, "23:59"],
+    [4, []],
+    [4, "7"],
+    [4, ["7", "7"]],
+    [4, ["restart_7"]],
+    [4, Array(65).fill("7")],
+  ]) {
+    const p = structuredClone(plan);
+    p.u[i] = v;
+    assert.throws(() => send(p));
+  }
+  assert(!validPlan(null, states, []));
+  a.failed = true;
+  assert.throws(() => send(plan));
+  a.failed = false;
+  a.pending = "7";
+  assert.throws(() => send(plan));
+  a.pending = "";
+  delete states[PLAN];
+  assert.throws(() => send(plan));
+  states[PLAN] = {};
+  delete states[PREFIX + "restart_7"];
+  assert.throws(() => send(plan));
+  states[PREFIX + "restart_7"] = {};
+  assert.equal(calls.length, 0);
+  send(plan);
+  assert.deepEqual(calls[0], [
+    "input_text",
+    "set_value",
+    { entity_id: PLAN, value: JSON.stringify(plan) },
+  ]);
+  const off = { ...plan, u: [false, "7", "03:00", "05:00", []] };
+  a.failed = true;
+  send(off);
+  const large = structuredClone(plan);
+  for (let id = 10; id < 60; id++) {
+    a.hosts.push({ ...a.hosts[0], id });
+    states[PREFIX + id] = {};
+    large.u[4].push(String(id));
+  }
+  assert(!validPlan(large, states, a.hosts));
+});

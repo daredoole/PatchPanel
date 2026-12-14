@@ -1,0 +1,93 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0 auto;
+  max-width: 1100px;
+  padding: 0 20px;
+  background: radial-gradient(ellipse at 70% 5%, #132950, transparent 44%), #080f1c;
+  color: #f5f8ff;
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+}
+header,
+.bar,
+.links,
+header a {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+header,
+.bar {
+  justify-content: space-between;
+}
+header {
+  padding: 28px 0;
+}
+header a {
+  color: white;
+  font-weight: 650;
+}
+h1 {
+  font-size: clamp(34px, 6vw, 65px);
+  line-height: 1.06;
+  letter-spacing: -0.05em;
+  margin: 45px 0 20px;
+}
+p {
+  max-width: 710px;
+  color: #bbcce3;
+}
+a {
+  color: #a2cfff;
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+.links a {
+  padding: 10px 18px;
+  background: #16335d;
+  border-radius: 13px;
+  font-weight: 600;
+}
+.links a:first-child {
+  background: #0966dc;
+  color: white;
+}
+.bar {
+  padding: 14px 18px;
+  font-size: 14px;
+  background: #1c304b;
+  flex-wrap: wrap;
+}
+.bar span {
+  color: #acc6eb;
+}
+section {
+  border: 1px solid #354869;
+  border-radius: 24px;
+  overflow: hidden;
+  margin-top: 38px;
+}
+ha-patch-panel {
+  display: block;
+  height: 805px;
+}
+footer {
+  margin: 45px 0;
+  font-size: 14px;
+}
+@media (max-width: 550px) {
+  body {
+    padding: 0 10px;
+  }
+  .bar {
+    gap: 4px;
+  }
+  ha-patch-panel {
+    height: 620px;
+  }
+}

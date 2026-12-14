@@ -1,0 +1,23 @@
+# Optional bridge contract
+
+Inventory and actions use existing Home Assistant entities. There is no inbound API on the integration. Providers implementing this contract must be trusted independently. Untrusted users may be able to see or interact with the underlying helpers even when the panel is hidden. Isolate them and enforce every permission at the bridge.
+
+## Reports
+
+* `sensor.homelab_updates` has a package count and attributes `heartbeat`, `checked` (integer Unix seconds), `max_age` (seconds), `busy`, `failed`, `security`, `message`, `hosts`, `allowed`, `pending` and `expires`. Empty pending is an empty string. Use a list of host records containing a unique integer id, name, policy, status, count, security and reboot flag. ID zero is report only. Only running guests with policy `apply` qualify for guest controls. Include eligible operation keys as strings in allowed, including during a pending confirmation.
+* Optional `sensor.homelab_packages_<id>` attributes include checked, packages and security. Use the same check time as the aggregate. `sensor.homelab_images` contains containers as rows of guest ID, display name, tag and status. Aggregate attributes npm.tools and history contain tool rows and recent jobs respectively. Use public display values only.
+* Activity items contain job, time and status. A tool row contains name, current version, candidate and eligibility.
+
+## Requests
+
+Only owner-authenticated helper changes may be accepted. Use preprovisioned `input_button.lab_patch_<key>` helpers. Keys are a decimal guest ID for package selection, `restart_<id>` for a manual restart selection, `immich` and `scrypted` for compatible app-specific maintenance, or refresh, confirm and cancel. A selection never installs or reboots. Restrict a subsequent direct confirmation to the same owner, target and operation for at most 180 seconds. Invalidate stale, ambiguous, restored, indirect and previously consumed events. Persist consumed requests before work. Reject unexpected identities, privileges, offline guests and concurrent jobs. Never treat any entity as command text.
+
+The optional `input_text.lab_update_schedule` accepts up to 255 characters of compact JSON. An example with all writes disabled follows.
+
+```json
+{"v":1,"c":6,"u":[false,"7","03:00","05:00",[]],"r":[false,"7","05:00","07:00",[]]}
+```
+
+The aggregate attribute schedule.plan carries the accepted version, starting at revision zero. Each change increments v once. c is the check interval in hours from 0 (off), 1, 3, 6, 12 or 24. u and r are separate install and reminder windows. Fields are enabled, ordered distinct weekdays from Monday 1 to Sunday 7, start and end in 24-hour America/New_York time, and selected guest ID strings. Advertise a matching helper for each eligible target. Use schedule.held, last, notice, reminders and restart (start and end Unix seconds) to report status.
+
+Validate the entire revision and direct owner event before accepting a plan. Begin with the next window. Stop new work on a failed operation or policy mismatch. Refresh metadata before installing, serialize work and persist one attempt per guest per window. Never schedule restarts. No automatic Docker, host or Home Assistant installs. Do not output credentials, internal commands or raw errors in state attributes.

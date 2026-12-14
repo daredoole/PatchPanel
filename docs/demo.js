@@ -1,0 +1,100 @@
+import "./panel.js";
+const panel = document.querySelector("ha-patch-panel");
+const feedback = document.querySelector("#feedback");
+const now = () => Math.floor(Date.now() / 1000);
+const data = {
+  checked: now(),
+  heartbeat: now(),
+  busy: false,
+  failed: false,
+  pending: "",
+  security: 3,
+  max_age: 25200,
+  allowed: ["21", "33", "restart_21", "restart_33"],
+  message: "Ready",
+  hosts: [
+    {
+      id: 21,
+      name: "Media server",
+      count: 4,
+      security: 2,
+      status: "running",
+      policy: "apply",
+      reboot: true,
+    },
+    { id: 33, name: "Automation", count: 2, security: 1, status: "running", policy: "apply" },
+    { id: 42, name: "Backup server", status: "stopped", policy: "audit_only" },
+  ],
+  schedule: {
+    plan: { v: 0, c: 6, u: [false, "7", "03:00", "05:00", []], r: [false, "7", "05:00", "07:00", []] },
+  },
+  history: [{ job: "Package inventory", status: "Two machines checked", time: now() - 60 }],
+};
+const states = {
+  "update.demo_bridge": {
+    state: "on",
+    attributes: { friendly_name: "Weather station", installed_version: "1.9", latest_version: "2.0" },
+  },
+  "update.demo_camera": {
+    state: "on",
+    attributes: { friendly_name: "Garage camera", installed_version: "2.4", latest_version: "2.5" },
+  },
+  "sensor.homelab_packages_21": {
+    attributes: {
+      packages: ["curl", "libcurl4", "git", "nano"],
+      security: ["curl", "libcurl4"],
+      checked: data.checked,
+    },
+  },
+  "sensor.homelab_packages_33": {
+    attributes: { packages: ["openssl", "jq"], security: ["openssl"], checked: data.checked },
+  },
+  "sensor.homelab_images": {
+    attributes: {
+      containers: [
+        [21, "Music library", "stable", "tag changed"],
+        [33, "Message broker", "2.0", "same tag"],
+      ],
+    },
+  },
+  "input_text.lab_update_schedule": {},
+};
+for (const key of [...data.allowed, "refresh", "confirm", "cancel"])
+  states["input_button.lab_patch_" + key] = {};
+function render() {
+  states["sensor.homelab_updates"] = { state: "6", attributes: structuredClone(data) };
+  panel.hass = {
+    states: { ...states },
+    user: { is_admin: true, is_owner: true },
+    callService: simulate,
+  };
+}
+function simulate(domain, action, params) {
+  let message = "Demo only. Nothing was sent.";
+  if (domain === "input_text") {
+    data.schedule.plan = JSON.parse(params.value);
+    message = "Sample schedule saved for this page only.";
+  } else {
+    const key = params.entity_id.slice("input_button.lab_patch_".length);
+    if (data.allowed.includes(key)) {
+      data.pending = key;
+      data.expires = now() + 180;
+    } else {
+      if (key === "confirm")
+        data.history.unshift({ job: "Demo " + data.pending, status: "Simulated", time: now() });
+      data.pending = "";
+    }
+  }
+  feedback.textContent = message;
+  setTimeout(render, 150);
+}
+panel.addEventListener("hass-more-info", () => {
+  feedback.textContent = "The installed version opens the device provider’s update dialog here.";
+  feedback.scrollIntoView({ block: "nearest" });
+});
+panel.panel = { config: { controls: true } };
+render();
+setInterval(() => {
+  data.heartbeat = now();
+  render();
+}, 120000);

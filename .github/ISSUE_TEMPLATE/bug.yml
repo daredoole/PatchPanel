@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a reproducible problem with Patch Panel
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For authorization, credential or unintended execution issues, use [private reporting](https://github.com/daredoole/PatchPanel/security/advisories/new).
+        Never post tokens, hostnames, addresses, full state dumps or private logs.
+  - type: input
+    id: versions
+    attributes:
+      label: Patch Panel, Home Assistant Core and browser versions
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Setup
+      options:
+        - Native updates only
+        - Bridge inventory
+        - Bridge controls
+        - Sample demo
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps, expected result and observed result
+      description: Use sample data. Never repeat a real update or reboot to demonstrate a bug.
+    validations:
+      required: true

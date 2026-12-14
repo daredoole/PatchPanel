@@ -1,0 +1,305 @@
+import { chromium, firefox } from "playwright";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const browser = await (process.env.BROWSER === "firefox" ? firefox : chromium).launch();
+try {
+  const errors = [],
+    outbound = [];
+  const page = await browser.newPage({ viewport: { width: 1150, height: 850 } });
+  page.setDefaultTimeout(6000);
+  await page.clock.install();
+  const measure = browser.browserType().name() === "chromium";
+  if (measure) await page.coverage.startJSCoverage({ resetOnNavigation: false });
+  page.on("pageerror", (e) => {
+    console.error(e);
+    errors.push(e.message);
+  });
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== "http://test.invalid") {
+      outbound.push(url.origin);
+      return route.abort();
+    }
+    if (url.pathname === "/")
+      return route.fulfill({
+        contentType: "text/html",
+        body: '<style>body{margin:0;height:100vh}</style><ha-patch-panel></ha-patch-panel><script type="module" src="/panel.js"></script>',
+      });
+    const path = url.pathname.slice(1);
+    if (!["panel.js", "policy.js", "panel.css"].includes(path)) return route.abort();
+    return route.fulfill({
+      contentType: path.endsWith("js") ? "text/javascript" : "text/css",
+      body: fs.readFileSync("custom_components/patch_panel/frontend/" + path),
+    });
+  });
+  await page.goto("http://test.invalid/");
+  const click = (name) => page.getByRole("button", { name, exact: true }).first().click();
+  const field = (name) => page.getByLabel(name, { exact: true });
+  const patch = (diff) => page.evaluate((diff) => setReport(diff), diff);
+  await page.evaluate(() => {
+    window.card = document.querySelector("ha-patch-panel");
+    window.calls = [];
+    window.opened = [];
+    document.addEventListener("hass-more-info", (e) => opened.push(e.detail.entityId));
+    const states = {};
+    for (let n = 1; n <= 5000; n++)
+      states["update.app_" + n] = {
+        state: n <= 100 ? "on" : "off",
+        attributes: {
+          friendly_name: n === 1 ? "<b>Example</b>" : "Service " + n,
+          installed_version: "1.0",
+          latest_version: "1.1",
+        },
+      };
+    window.h = {
+      states,
+      user: { is_admin: true, is_owner: true },
+      callService: async (...args) => calls.push(args),
+    };
+    card.hass = h;
+  });
+  assert.equal(await page.locator("section .row").count(), 60);
+  assert.equal(await page.locator("b").count(), 0);
+  await click("Review");
+  assert.deepEqual(await page.evaluate(() => opened), ["update.app_1"]);
+  await click("Show more");
+  assert.equal(await page.locator("section .row").count(), 100);
+  await click("Show all");
+  await field("Search updates").fill("Service 4999");
+  assert.equal(await page.locator("section .row").count(), 1);
+  const timing = await page.evaluate(async () => {
+    let draws = 0;
+    const draw = card.draw.bind(card);
+    card.draw = () => {
+      draws++;
+      draw();
+    };
+    const start = performance.now();
+    const a = { ...h.states },
+      b = { ...a, "sensor.temperature": { state: "20" } };
+    for (let i = 0; i < 500; i++) card.hass = { ...h, states: i % 2 ? a : b };
+    const elapsed = performance.now() - start;
+    await new Promise((r) => setTimeout(r, 650));
+    return { draws, elapsed };
+  });
+  console.log("500 unrelated assignments, 5000 updates", timing);
+  assert.equal(timing.draws, 0);
+  await page.evaluate(() => {
+    card.hass = {
+      ...h,
+      states: {
+        "update.offline": { state: "unavailable", attributes: { friendly_name: "Service 4999" } },
+      },
+    };
+  });
+  await page.getByText(/Unavailable ·/).waitFor();
+  await page.evaluate(() => {
+    const t = (Date.now() / 1000) | 0;
+    window.states = {};
+    for (const k of ["7", "restart_7", "confirm", "cancel", "refresh", "immich", "scrypted"])
+      states["input_button.lab_patch_" + k] = {};
+    states["input_text.lab_update_schedule"] = {};
+    states["sensor.homelab_packages_7"] = {
+      attributes: { packages: ["libsample"], security: ["libsample"], checked: t },
+    };
+    states["sensor.homelab_images"] = {
+      attributes: { containers: [[7, "Example image", "latest", "tag changed"]] },
+    };
+    window.report = {
+      heartbeat: t,
+      checked: t,
+      max_age: 25200,
+      pending: "",
+      allowed: ["7", "restart_7", "scrypted"],
+      security: 1,
+      failed: false,
+      busy: false,
+      hosts: [
+        {
+          id: 7,
+          name: "Media server",
+          status: "running",
+          policy: "apply",
+          count: 2,
+          security: 1,
+          reboot: true,
+        },
+        { id: 9, name: "Backup", status: "stopped", policy: "audit_only" },
+      ],
+      history: [{ job: "Guest 7", status: "Complete", time: t }],
+      npm: { tools: [["Example", "1", "2", "held"]] },
+      schedule: {
+        plan: {
+          v: 0,
+          c: 6,
+          u: [false, "7", "03:00", "05:00", []],
+          r: [false, "7", "05:00", "07:00", []],
+        },
+      },
+    };
+    window.setReport = (diff) => {
+      Object.assign(report, diff);
+      states["sensor.homelab_updates"] = { state: "2", attributes: { ...report } };
+      h = { ...h, states: { ...states } };
+      card.hass = h;
+    };
+    setReport({});
+  });
+  await click("Machines");
+  await page.locator("summary").first().click();
+  assert.equal(await page.getByRole("button", { name: "Restart", exact: true }).count(), 0);
+  await page.evaluate(() => {
+    card.panel = { config: { controls: true } };
+    h.user = { is_owner: false, is_admin: true };
+    setReport({});
+  });
+  assert.equal(await page.getByRole("button", { name: "Restart", exact: true }).count(), 0);
+  await page.evaluate(() => {
+    h.user = { is_owner: true, is_admin: true };
+    setReport({});
+  });
+  await click("Restart");
+  const expires = Date.now() / 1000 + 150;
+  await patch({ pending: "restart_7", expires });
+  await click("Review");
+  await patch({ pending: "7" });
+  await click("Restart now");
+  assert.equal(await page.evaluate(() => calls.length), 1);
+  await patch({ pending: "restart_7", expires });
+  await click("Review");
+  await click("Cancel");
+  await click("Cancel request");
+  await patch({ pending: "" });
+  await click("Update");
+  await patch({ pending: "7", expires });
+  await click("Review");
+  await click("Install now");
+  assert.deepEqual(
+    await page.evaluate(() => calls.map((c) => c[2].entity_id)),
+    ["restart_7", "cancel", "7", "confirm"].map((k) => "input_button.lab_patch_" + k),
+  );
+  await patch({ pending: "", busy: true });
+  await patch({ busy: false });
+  await click("Automatic Updates");
+  await field("Automatic installs").check();
+  await click("Review changes");
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  await field("Automatic installs 7").check();
+  await field("Automatic installs Start").fill("23:00");
+  await field("Restart reminders").check();
+  await field("Restart reminders 7").check();
+  await click("Review changes");
+  assert.match(await page.locator("dialog").textContent(), /next day/);
+  await click("Enable schedule");
+  const saved = await page.evaluate(() => JSON.parse(calls.at(-1)[2].value));
+  assert.deepEqual(saved.u, [true, "7", "23:00", "05:00", ["7"]]);
+  assert.equal(saved.r[0], true);
+  await patch({ schedule: { plan: saved } });
+  assert.equal(await page.getByText("Schedule saved.", { exact: true }).count(), 1);
+  assert(await field("Automatic installs").isChecked());
+  assert(await field("Restart reminders").isEnabled());
+  await click("Light");
+  await click("Dark");
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const tab of ["Home Assistant", "Machines", "Docker", "Automatic Updates", "Activity"]) {
+      await click(tab);
+      const bad = await page.evaluate(() =>
+        Array.from(card.shadowRoot.querySelectorAll("main,section,.row,button,.line"))
+          .filter((e) => e.scrollWidth > e.clientWidth + 2)
+          .map((e) => e.tagName),
+      );
+      assert.deepEqual(bad, [], width + " " + tab + " " + bad);
+      if (width === 1280 && tab === "Automatic Updates" && process.env.SCREENSHOT)
+        await page.screenshot({ path: process.env.SCREENSHOT });
+    }
+  }
+  await page.evaluate(() => {
+    card.narrow = true;
+    document.addEventListener("hass-toggle-menu", () => (window.menu = true));
+  });
+  await click("Menu");
+  assert(await page.evaluate(() => window.menu));
+  await click("Automatic Updates");
+  await field("Check interval").selectOption("12");
+  await field("Restart reminders Sun").uncheck();
+  await field("Restart reminders Thu").check();
+  await field("Restart reminders 7").uncheck();
+  await click("Discard draft");
+  await field("Automatic installs").uncheck();
+  await click("Review changes");
+  await click("Cancel");
+  await patch({ schedule: { plan: { ...saved, v: 2 }, held: true } });
+  assert(await field("Restart reminders").isDisabled());
+  await click("Discard draft");
+  await patch({ schedule: {} });
+  assert.equal(await field("Automatic installs").count(), 0);
+  await patch({ schedule: { plan: saved, reminders: ["7"], restart: [1, Date.now() / 1000 + 200] } });
+  assert.equal(await page.getByText("Select for restart").count(), 1);
+  await click("Machines");
+  await patch({ heartbeat: 1 });
+  assert.equal(await page.getByRole("button", { name: "Refresh" }).count(), 0);
+  await patch({ heartbeat: Math.floor(Date.now() / 1000), failed: true });
+  assert.equal(await page.getByRole("button", { name: "Restart", exact: true }).count(), 0);
+  await patch({ failed: false });
+  await page.locator("summary").first().click();
+  await patch({ pending: "scrypted", expires: Date.now() / 1000 + 120 });
+  await click("Review");
+  await click("Cancel");
+  await patch({ pending: "removed" });
+  await click("Cancel pending request");
+  await patch({ pending: "" });
+  await click("Refresh");
+  await page.clock.fastForward(61000);
+  await page.getByText(/No acknowledgement/).waitFor();
+  await click("Automatic Updates");
+  await click("Discard draft");
+  await click("Review changes");
+  await click("Enable schedule");
+  await patch({ schedule: { plan: { ...saved, c: 12, v: 2 } } });
+  await page.getByText(/Settings changed. Check/).waitFor();
+  await click("Machines");
+  await page.evaluate(() => {
+    h.callService = async () => {
+      throw Error("Unavailable");
+    };
+    setReport({});
+  });
+  await click("Refresh");
+  assert.equal(await page.getByText("Unavailable", { exact: true }).count(), 1);
+  await page.evaluate(() => {
+    h.connected = false;
+    setReport({});
+  });
+  assert.equal(await page.getByRole("button", { name: "Refresh" }).count(), 0);
+  await page.evaluate(() => {
+    h.user = { is_admin: false, is_owner: false };
+    setReport({});
+  });
+  assert.equal(await page.locator("button").count(), 0);
+  assert.equal(await page.evaluate(() => calls.length), 8);
+  await page.evaluate(() => card.remove());
+  assert.deepEqual(errors, []);
+  assert.deepEqual(outbound, []);
+  if (measure) {
+    const record = (await page.coverage.stopJSCoverage()).find((x) => x.url.includes("/panel.js"));
+    const mask = new Uint8Array(record.source.length);
+    const ranges = record.functions
+      .flatMap((f) => f.ranges)
+      .sort((a, b) => b.endOffset - b.startOffset - (a.endOffset - a.startOffset));
+    for (const r of ranges) mask.fill(Number(r.count > 0), r.startOffset, r.endOffset);
+    const used = mask.reduce((n, v) => n + v, 0) / mask.length;
+    if (process.env.REPORT) {
+      let i = 0;
+      for (const [n, l] of record.source.split("\n").entries()) {
+        if (!mask[i + l.search(/\S/)] && l.trim().length > 2) console.log(n + 1, l.trim().slice(0, 55));
+        i += l.length + 1;
+      }
+    }
+    console.log("Chromium panel.js executed source ranges", (used * 100).toFixed(1) + "%");
+    assert(used >= 0.95);
+  }
+  console.log("Panel scenarios passed");
+} finally {
+  await browser.close();
+}

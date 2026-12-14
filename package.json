@@ -1,0 +1,12 @@
+{
+  "name": "patch-panel",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "browser": "node tests/browser.js"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

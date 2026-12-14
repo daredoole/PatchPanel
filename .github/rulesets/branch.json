@@ -1,0 +1,94 @@
+{
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "exclude": [],
+      "include": [
+        "~DEFAULT_BRANCH"
+      ]
+    }
+  },
+  "enforcement": "active",
+  "name": "Protect main",
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "type": "required_linear_history"
+    },
+    {
+      "parameters": {
+        "allowed_merge_methods": [
+          "squash"
+        ],
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_approving_review_count": 0,
+        "required_review_thread_resolution": true
+      },
+      "type": "pull_request"
+    },
+    {
+      "parameters": {
+        "required_status_checks": [
+          {
+            "context": "lint",
+            "integration_id": 15368
+          },
+          {
+            "context": "home-assistant",
+            "integration_id": 15368
+          },
+          {
+            "context": "home-assistant (current)",
+            "integration_id": 15368
+          },
+          {
+            "context": "panel (browser)",
+            "integration_id": 15368
+          },
+          {
+            "context": "hassfest",
+            "integration_id": 15368
+          },
+          {
+            "context": "HACS",
+            "integration_id": 15368
+          },
+          {
+            "context": "Secret scan (gitleaks)",
+            "integration_id": 15368
+          },
+          {
+            "context": "Workflow audit (zizmor)",
+            "integration_id": 15368
+          },
+          {
+            "context": "Dependency audit (npm)",
+            "integration_id": 15368
+          },
+          {
+            "context": "CodeQL (python)",
+            "integration_id": 15368
+          },
+          {
+            "context": "CodeQL (javascript-typescript)",
+            "integration_id": 15368
+          },
+          {
+            "context": "CodeQL (actions)",
+            "integration_id": 15368
+          }
+        ],
+        "strict_required_status_checks_policy": true
+      },
+      "type": "required_status_checks"
+    }
+  ],
+  "target": "branch"
+}
