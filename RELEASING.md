@@ -20,6 +20,7 @@ npm ci --ignore-scripts
 npm audit
 node_modules/.bin/playwright install chromium firefox
 node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/policy.test.js
+npm run test:generated
 node tests/browser.js
 BROWSER=firefox node tests/browser.js
 uv venv --python 3.14 .docs-venv

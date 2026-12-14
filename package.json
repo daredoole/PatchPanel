@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "test": "node --test tests/*.test.js",
+    "test:generated": "node --test tests/generated.test.js",
     "browser": "node tests/browser.js"
   },
   "devDependencies": {
+    "fast-check": "4.11.0",
     "playwright": "1.65.2"
   }
 }
