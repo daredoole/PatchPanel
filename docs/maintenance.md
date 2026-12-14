@@ -6,6 +6,10 @@ These examples use a compatible bridge and a fictional media server, guest **21*
 
 Open **Machines** and expand a guest. Check the name, numeric ID, running state and report time. In the example, the media server has four package candidates. Two of those four carry a security repository label. The stopped backup server has no package count.
 
+Search for a name or numeric ID. Filter counts show how many machines in that search match each category. **Packages** shows machines with eligible package updates. **Security** includes held security candidates. **Held** shows machines with packages that need separate review. **Restarts** shows reported restart flags, including machines you cannot restart from the panel.
+
+Filters change only the machine list. **Restart All** always previews every eligible guest, even if a filter hides it. Confirm each guest separately. If the bridge goes offline, wait for the report to return before requesting work.
+
 ![The mobile inventory showing the media server’s package list and restart flag](images/machines-phone.png)
 
 **Refresh** requests a new inventory. The bridge determines how it obtains repository data. A recent inventory may still use cached package lists. Check advisories separately when assessing exposure.

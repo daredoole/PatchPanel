@@ -62,12 +62,14 @@ try {
   // Reproduce first launch using only the same demo's native update entities.
   await panel.evaluate((p) => {
     p.panel = { config: { controls: false } };
+    p.tab = undefined;
     p.hass = {
       ...p.h,
       states: Object.fromEntries(Object.entries(p.h.states).filter(([id]) => id.startsWith("update."))),
     };
   });
   assert.equal(await page.getByRole("button", { name: "Machines" }).count(), 0);
+  assert.equal(await page.getByText(/Machine report unavailable/).count(), 0);
   await page.getByText("Weather station").waitFor();
   await click("Light");
   await size(930);

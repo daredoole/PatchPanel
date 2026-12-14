@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.3.0b2
+
+* Search Machines by name or ID and filter by packages, security, held packages or restarts. Counts follow the latest report. Restart All still previews the entire eligible fleet and requires confirmation for every guest.
+* Blocks bridge requests during sensor and helper outages, and keeps Marketplace integration updates in Home Assistant’s own review dialog.
+* Shows a reconnect message while a bridge report is missing. Native updates remain accessible.
+* Checks upgrades from 0.3.0b1 with bridge controls enabled as well as the default read-only setup.
+
 * Tests the packaged integration on clean installs and upgrades from the 0.2 beta. Future release drafts must match the tested ZIP and reporter.
 * Adds a read-only Package workflow for rehearsing a build on main without a tag or release.
 * Limits browser setup time and skips redundant system package downloads when both browsers already launch on the runner.

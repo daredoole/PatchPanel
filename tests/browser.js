@@ -136,7 +136,11 @@ try {
   await page.evaluate(() => {
     window.providerCalls = [];
     window.source = "update.wud_music";
-    window.config = { docker: [source], linux: ["update.linux"], installs: [source, "update.linux"] };
+    window.config = {
+      docker: [source],
+      linux: ["update.linux"],
+      installs: [source, "update.linux"],
+    };
     window.provider = (attributes = {}, state = "on", options = {}) => {
       card.hass = {
         ...h,
@@ -304,6 +308,29 @@ try {
     setReport({});
   });
   await click("Machines");
+  const searchMachines = field("Find machine by name or ID");
+  await searchMachines.fill(" MEDIA ");
+  assert.equal(await page.locator("summary").count(), 1);
+  await searchMachines.fill("9");
+  assert.match(await page.locator("summary").textContent(), /Backup/);
+  await click("Security · 0");
+  await page.getByText("No machines match these filters.").waitFor();
+  await searchMachines.fill("");
+  for (const label of ["Packages · 1", "Restarts · 1", "Security · 1"]) {
+    await click(label);
+    assert.match(await page.locator("summary").textContent(), /Media server/);
+  }
+  await page.evaluate(() => {
+    const sensor = "sensor.homelab_updates";
+    card.hass = {
+      ...h,
+      states: { ...states, [sensor]: { ...states[sensor], state: "unavailable" } },
+    };
+  });
+  await page.getByText(/Machine report unavailable/).waitFor();
+  assert.equal(await page.locator("summary").count(), 0);
+  await patch({});
+  await click("All · 2");
   await page.locator("summary").first().click();
   assert.equal(await page.getByRole("button", { name: "Restart", exact: true }).count(), 0);
   await page.evaluate(() => {
@@ -337,6 +364,7 @@ try {
     ["restart_7", "cancel", "7", "confirm"].map((k) => "input_button.lab_patch_" + k),
   );
   await patch({ pending: "", busy: true });
+  await click("Packages · 1");
   await page.evaluate(() => {
     // HA may reuse the state map while sending an updated report.
     const summary = h.states["sensor.homelab_updates"];
@@ -355,6 +383,9 @@ try {
     });
     card.hass = h;
   });
+  await page.getByText("No machines match these filters.").waitFor();
+  await click("Security · 1");
+  await click("Held · 1");
   const machine = page.locator("details[open]").first();
   assert.match(
     await machine.textContent(),
@@ -364,7 +395,19 @@ try {
   assert.equal(await page.getByText("Command-line tools").count(), 0);
   assert.equal(await page.getByRole("button", { name: "Update", exact: true }).count(), 0);
   assert.equal(await page.getByRole("button", { name: "Restart", exact: true }).count(), 1);
+  await click("All · 2");
   await patch({ busy: false });
+  for (const tab of ["Automatic Updates", "Activity", "Machines"]) {
+    await click(tab);
+    await page.evaluate(() => {
+      const copy = { ...states };
+      delete copy["sensor.homelab_updates"];
+      card.hass = { ...h, states: copy };
+    });
+    await page.getByText(/Machine report unavailable/).waitFor();
+    await patch({});
+    assert.equal(await page.getByText(/Machine report unavailable/).count(), 0);
+  }
   await click("Automatic Updates");
   await field("Automatic installs").check();
   await click("Review changes");
@@ -419,7 +462,9 @@ try {
   await click("Discard draft");
   await patch({ schedule: {} });
   assert.equal(await field("Automatic installs").count(), 0);
-  await patch({ schedule: { plan: saved, reminders: ["7"], restart: [1, Date.now() / 1000 + 200] } });
+  await patch({
+    schedule: { plan: saved, reminders: ["7"], restart: [1, Date.now() / 1000 + 200] },
+  });
   assert.equal(await page.getByText("Select for restart").count(), 1);
   await click("Machines");
   await patch({ heartbeat: 1 });
@@ -485,7 +530,12 @@ try {
       }));
       const keys = [first, second, 99, 98, 97, 95].map((id) => "restart_" + id);
       const states = {};
-      for (const key of [...keys.filter((k) => k !== "restart_97"), "restart_96", "confirm", "cancel"])
+      for (const key of [
+        ...keys.filter((k) => k !== "restart_97"),
+        "restart_96",
+        "confirm",
+        "cancel",
+      ])
         states["input_button.lab_patch_" + key] = {
           entity_id: "input_button.lab_patch_" + key,
           state: "unknown",
@@ -633,7 +683,8 @@ try {
     if (process.env.REPORT) {
       let i = 0;
       for (const [n, l] of record.source.split("\n").entries()) {
-        if (!mask[i + l.search(/\S/)] && l.trim().length > 2) console.log(n + 1, l.trim().slice(0, 55));
+        if (!mask[i + l.search(/\S/)] && l.trim().length > 2)
+          console.log(n + 1, l.trim().slice(0, 55));
         i += l.length + 1;
       }
     }
