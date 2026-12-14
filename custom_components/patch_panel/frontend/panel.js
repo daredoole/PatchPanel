@@ -13,7 +13,7 @@ import {
   validPlan,
   dispatch,
   intervals,
-} from "./policy.js?v=0.5.0b1";
+} from "./policy.js?v=0.6.0b1";
 
 const now = () => Date.now() / 1000;
 const text = (v) => (["string", "number"].includes(typeof v) ? String(v).slice(0, 512) : "—");
@@ -164,7 +164,7 @@ class PatchPanel extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const css = el("link");
     css.rel = "stylesheet";
-    css.href = new URL("./panel.css?v=0.5.0b1", import.meta.url).href;
+    css.href = new URL("./panel.css?v=0.6.0b1", import.meta.url).href;
     this.main = el("main");
     this.dialog = el("dialog");
     this.nav = el("nav");
@@ -751,6 +751,117 @@ class PatchPanel extends HTMLElement {
       true,
     );
   }
+  advisories(area, machines) {
+    const levels = ["critical", "high", "medium", "unknown", "low", "negligible"];
+    const entries = [];
+    let covered = 0,
+      matches = 0,
+      delayed = 0;
+    const reports = el("section");
+    for (const [name, info, stale] of machines) {
+      const items = array(info?.findings);
+      const supported = [
+        "debian/bookworm",
+        "debian/trixie",
+        "ubuntu/jammy",
+        "ubuntu/noble",
+        "ubuntu/resolute",
+      ].includes(info?.source);
+      const valid =
+        supported &&
+        Number.isSafeInteger(info.total) &&
+        info.total >= 0 &&
+        info.total <= 100000 &&
+        items.length === Math.min(8, info.total) &&
+        Number.isSafeInteger(info.published) &&
+        info.published > 0 &&
+        items.every(
+          (r) =>
+            Array.isArray(r) &&
+            r.length === 5 &&
+            r.every((v) => typeof v === "string" && v.length <= 122) &&
+            /^CVE-[0-9]{4}-[0-9]{4,12}$/.test(r[0]) &&
+            levels.includes(r[4]),
+        );
+      const old =
+        valid && (stale || now() - info.published >= 7 * 86400 || info.published > now() + 21600);
+      if (old) delayed++;
+      if (valid && !old) {
+        covered++;
+        matches += info.total;
+        for (const entry of items) entries.push({ name, source: info.source, entry });
+      }
+      reports.append(
+        row(
+          body(
+            name,
+            valid
+              ? info.source +
+                  " · " +
+                  fmt(info.published) +
+                  " · " +
+                  (old ? "Stale or clock mismatch" : info.total + " version matches")
+              : "No compatible advisory report",
+          ),
+        ),
+      );
+    }
+    const summary = el(
+      "details",
+      "pad",
+      el(
+        "summary",
+        "",
+        body(
+          "Advisory coverage",
+          covered + " of " + machines.length + " current · " + delayed + " stale",
+        ),
+        icon("arrow"),
+      ),
+      reports,
+    );
+    area.append(el("h3", "", "Vendor advisories"), el("section", "", summary));
+    if (!covered) {
+      area.append(note("No current results. Check feed availability and machine report times."));
+      return;
+    }
+    area.append(
+      note(
+        matches +
+          " possible CVE and package matches · Showing " +
+          Math.min(30, entries.length) +
+          " by vendor priority. Only supported version checks are included.",
+      ),
+    );
+    const findings = el("section");
+    entries.sort(
+      (a, b) =>
+        levels.indexOf(a.entry[4]) - levels.indexOf(b.entry[4]) ||
+        b.entry[0].localeCompare(a.entry[0], "en", { numeric: true }),
+    );
+    for (const {
+      name,
+      source,
+      entry: [cve, pkg, current, fixed, priority],
+    } of entries.slice(0, 30)) {
+      const level =
+        priority === "unknown" ? "Unrated" : priority[0].toUpperCase() + priority.slice(1);
+      const detail = el(
+        "div",
+        "",
+        el("strong", ["critical", "high"].includes(priority) ? "warn" : "", level + " · " + cve),
+        note(name + " · " + source + " · " + pkg),
+        note("Installed " + current + " · Fixed in " + fixed),
+      );
+      findings.append(row(detail));
+    }
+    if (entries.length) area.append(findings);
+    area.append(
+      note(
+        "Check the vendor notice for affected components and backports. A fixed version may be unavailable in your repositories.",
+      ),
+    );
+  }
   security(area, a, hosts, heldCount) {
     const states = this.h.states,
       score = states[networkScore],
@@ -768,6 +879,24 @@ class PatchPanel extends HTMLElement {
           btn("Review affected machines", () => this.changeMachines("Security"), "link"),
         ),
       ),
+    );
+    this.advisories(
+      area,
+      hosts
+        .filter((g) => g.status === "running")
+        .map((g) => {
+          const pkg = states["sensor.homelab_packages_" + g.id];
+          const attrs = pkg?.attributes;
+          return [
+            g.name,
+            attrs?.checked === a.checked ? attrs?.advisories : null,
+            a.failed !== false ||
+              !Number.isFinite(a.checked) ||
+              now() - a.checked >= Math.min(a.max_age || 0, 90000) ||
+              this.h.connected === false ||
+              ["unknown", "unavailable"].includes(pkg?.state),
+          ];
+        }),
     );
     const report = el("section");
     for (const g of hosts.filter(machineFilters.Security)) {
@@ -1227,6 +1356,8 @@ class PatchPanel extends HTMLElement {
           el("h3", known ? "" : "delayed", state),
         );
         if (!pending && !stale) {
+          if ("advisories" in d)
+            this.advisories(section, [[d.patch_panel_machine, d.advisories, false]]);
           section.append(note(text(d.os) + " · " + text(d.manager).toUpperCase()));
           if (known)
             section.append(

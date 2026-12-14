@@ -55,3 +55,20 @@ Keep the protection field present through outages. Set online to false when the 
 The bridge must bind evidence to the intended running guest, omit blocked installs from allowed, repeat checks immediately before **every** manual and scheduled install and verify health afterward. Never rely on frontend validation. Revalidate owner, deadline and schedule before starting work. Do not resume interrupted work automatically. Keep restarts separate and manually confirmed.
 
 Publish up to 30 recent history items. Include job, status, time, optional duration in seconds and backup_at. Codes include OK, BLOCKED, EXPIRED, INTERRUPTED, RESTORED, RECOVERY, PENDING and UNVERIFIED. Keep a separate durable, access-controlled audit on the bridge. Never expose command output, credentials or backup paths in sensor attributes.
+
+## Vendor advisory evidence in 0.6
+
+Supply an optional `advisories` object on each `sensor.homelab_packages_<id>` with a matching `checked` timestamp. Keep this evidence independent from allowed actions and credentials. Set it to null when a requested scan fails. Older reporters can omit it. The following values are illustrative.
+
+```json
+{
+  "source": "ubuntu/noble",
+  "published": 1797228000,
+  "total": 1,
+  "findings": [["CVE-2099-9001", "example-lib", "1.2-1", "1.2-2", "high"]]
+}
+```
+
+Use Unix seconds for the vendor feed timestamp. Total counts distinct CVE and package pairs. Include the first eight or all if fewer, ordered by critical, high, medium, unknown, low and negligible. A finding contains the CVE ID, package, installed version, vendor fixed version and priority. No URL, HTML or command fields are accepted by the paired reporter sensor.
+
+The standalone reporter supports local OVAL matching for selected Debian and Ubuntu releases. See the [guide](docs/maintenance.md) for the exact supported subset. The matcher evaluates a limited set of package version tests. Never treat an empty match set as permission to install.
