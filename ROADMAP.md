@@ -1,0 +1,29 @@
+# Patch Panel roadmap
+
+These are priorities for upcoming betas. Scope and order can change based on feedback.
+
+## 0.5 · Safety and recovery
+
+The first beta shows recovery evidence, checks protected install requests and includes guidance for interrupted work. The external bridge enforces policy and retains the audit log. [See the contract](BRIDGE.md).
+
+Next steps include opt-in backup creation on supported storage, independent checks for completed backups, and isolated restore drills. A rollback must show its target, recovery time and potential data loss before the owner authorizes it. Keep automatic restores off.
+
+## 0.6 · Vulnerabilities
+
+Match advisories to the installed distribution and package version. Distinguish security repository labels from confirmed exposure. Show references, fix availability, data age and uncertain matches. Test vendor backports.
+
+## 0.7 · Fleet management
+
+Group machines by service, dependencies and criticality. Preview the affected services and update order. Start with one canary, check its health and stop the rollout if verification fails.
+
+## 0.8 · Automation
+
+Preview schedules in local time, test daylight saving changes and support blackout periods. Add opt-in summaries and failure notifications. Keep a separate owner confirmation for every guest restart.
+
+## 0.9 · Setup and accessibility
+
+Guide users through pairing, permissions, backup readiness and a read-only first scan. Test mobile layouts, keyboard navigation, screen readers, reduced motion and localization.
+
+## 1.0 · Release criteria
+
+Require repeatable installation, upgrade and removal tests on supported Home Assistant versions. Document the tested platform matrix. Run failure and recovery drills, review the authorization boundary independently, publish performance measurements and verify release provenance.

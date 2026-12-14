@@ -1,7 +1,7 @@
 <p align="center"><img src="custom_components/patch_panel/brand/icon.png" width="88" alt=""></p>
 <h1 align="center">Patch Panel</h1>
 <p align="center"><strong>Home Assistant updates and homelab maintenance in one sidebar.</strong></p>
-<p align="center">Home Assistant 2026.10.4+ &nbsp; · &nbsp; <a href="https://github.com/daredoole/PatchPanel/releases/tag/v0.4.0b1">Beta 0.4.0b1</a> &nbsp; · &nbsp; <a href="LICENSE">MIT</a></p>
+<p align="center">Home Assistant 2026.10.4+ &nbsp; · &nbsp; <a href="https://github.com/daredoole/PatchPanel/releases/tag/v0.5.0b1">Beta 0.5.0b1</a> &nbsp; · &nbsp; <a href="LICENSE">MIT</a></p>
 <p align="center"><a href="#installation">Install</a> &nbsp; · &nbsp; <a href="docs/getting-started.md">First run</a> &nbsp; · &nbsp; <a href="docs/maintenance.md">Maintenance windows</a> &nbsp; · &nbsp; <a href="docs/troubleshooting.md">Troubleshooting</a> &nbsp; · &nbsp; <a href="https://github.com/sponsors/daredoole">Sponsor</a></p>
 
 Patch Panel finds the updates your Home Assistant integrations already report. Review installed and available versions, search by device name, and open the provider’s update dialog. No YAML, credentials or agent are needed for this view.
@@ -10,9 +10,9 @@ Patch Panel finds the updates your Home Assistant integrations already report. R
 
 ## Installation
 
-[Download the beta ZIP](https://github.com/daredoole/PatchPanel/releases/download/v0.4.0b1/patch_panel-0.4.0b1.zip) · [Checksums](https://github.com/daredoole/PatchPanel/releases/download/v0.4.0b1/SHA256SUMS) · [Optional Linux reporter](https://github.com/daredoole/PatchPanel/releases/download/v0.4.0b1/patch_panel_reporter.py)
+[Download the beta ZIP](https://github.com/daredoole/PatchPanel/releases/download/v0.5.0b1/patch_panel-0.5.0b1.zip) · [Checksums](https://github.com/daredoole/PatchPanel/releases/download/v0.5.0b1/SHA256SUMS) · [Optional Linux reporter](https://github.com/daredoole/PatchPanel/releases/download/v0.5.0b1/patch_panel_reporter.py)
 
-1. **Install one way.** Back up your configuration. In **Settings → Marketplace → Add from link**, enter `daredoole/PatchPanel`, show prereleases for this repository and select `v0.4.0b1`. For a new manual installation, extract the verified ZIP beside `configuration.yaml`. Follow the [installation guide](docs/getting-started.md) for verification and restart instructions.
+1. **Install one way.** Back up your configuration. In **Settings → Marketplace → Add from link**, enter `daredoole/PatchPanel`, show prereleases for this repository and select `v0.5.0b1`. For a new manual installation, extract the verified ZIP beside `configuration.yaml`. Follow the [installation guide](docs/getting-started.md) for verification and restart instructions.
 2. **Add the integration.** After Home Assistant loads the component, [open setup](https://my.home-assistant.io/redirect/config_flow_start/?domain=patch_panel) or go to **Settings → Devices & services → Add integration → Patch Panel**. Leave **Allow owner requests to my existing fleet bridge** off for native updates.
 3. **Open Patch Panel** as an administrator. Select **Review** to see the provider’s options. Use **Show all** if the available list is empty.
 
@@ -34,6 +34,7 @@ An existing [compatible bridge](BRIDGE.md) adds the machine inventory shown abov
 
 | What you want to do | Where to go |
 | --- | --- |
+| Check backup readiness and health | **Machines** → **Safety & recovery** → expand a guest on a protected bridge |
 | Find security candidates or pending restarts | **Machines** → search by name or ID → **Security** or **Restarts** |
 | See which packages need separate review | **Machines** → **Held** → expand a guest |
 | Review or install a provider update | **Docker** or **Inventory** → **Configure providers** |
@@ -64,6 +65,7 @@ The owner can select days, times and machines separately for installations and r
 - [Getting started](docs/getting-started.md) covers installation, permissions and the first update check.
 - [Maintenance](docs/maintenance.md) covers package reports, image tags, owner confirmation and schedules.
 - [Troubleshooting and recovery](docs/troubleshooting.md) covers missing actions, stale reports and rollback.
+- [Roadmap](ROADMAP.md) covers recovery, advisory matching, fleet management and stable release criteria.
 - [Bridge contract](BRIDGE.md) and [security model](SECURITY.md) describe the trust boundary and supported entities.
 
 All pictures use sample data. Try the [interactive demo](https://daredoole.github.io/PatchPanel/) or [run it locally](CONTRIBUTING.md).
