@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 from cryptography.fernet import Fernet, InvalidToken
 
 CONFIG = Path.home() / ".config" / "patch-panel" / "machine.json"
+APT_INDEX = Path("/var/lib/apt/lists")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+:-]{0,119}")
 APT = (
     "/usr/bin/apt-get",
@@ -78,6 +79,11 @@ def inventory():
         if manager == "apt":
             result["reboot"] = Path("/run/reboot-required").exists()
         try:
+            # On a clean container APT reports zero upgrades even without an index.
+            if manager == "apt" and not any(
+                p.stat().st_size for p in APT_INDEX.glob("*_Packages*")
+            ):
+                break
             # Only fixed local simulations. Never pass HA data to a subprocess.
             run = subprocess.run(  # noqa: S603
                 command,

@@ -11,13 +11,17 @@ from cryptography.fernet import Fernet
 from bridge import patch_panel as app
 
 
-def test_adapters(monkeypatch):
+def test_adapters(monkeypatch, tmp_path):
     run = Mock()
     monkeypatch.setattr(app.subprocess, "run", run)
     monkeypatch.setattr(app.platform, "freedesktop_os_release", Mock(side_effect=OSError))
     monkeypatch.setattr(app.Path, "is_file", lambda p: False)
     assert app.inventory()["manager"] == "unsupported"
     monkeypatch.setattr(app.Path, "is_file", lambda p: True)
+    monkeypatch.setattr(app, "APT_INDEX", tmp_path)
+    assert app.inventory()["count"] is None
+    run.assert_not_called()
+    (tmp_path / "example_Packages.lz4").write_bytes(b"index")
     run.return_value = SimpleNamespace(
         returncode=0, stdout="1 upgraded, 0 newly installed\nInst liba (2 Debian-security)"
     )
