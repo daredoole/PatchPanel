@@ -10,7 +10,7 @@ Use Home Assistant Core **2026.10.4 or later** and an administrator account. Bac
 
 1. As an administrator, open **Settings → Marketplace → Add from link**. Follow the [Marketplace instructions for custom repositories](https://www.home-assistant.io/integrations/marketplace/#custom-repositories) to connect GitHub if prompted.
 2. Enter `https://github.com/daredoole/PatchPanel` under **GitHub link**, then choose **Add**. Select **Integration** if asked for the type.
-3. Open Patch Panel and show prereleases for this repository. Select [v0.5.0b1](https://github.com/daredoole/PatchPanel/releases/tag/v0.5.0b1). If the only choice is `main` or a commit, use the ZIP below to install this exact beta on a new system. Keep existing Marketplace installations managed by Marketplace.
+3. Open Patch Panel and show prereleases for this repository. Select [v0.6.0b1](https://github.com/daredoole/PatchPanel/releases/tag/v0.6.0b1). If the only choice is `main` or a commit, use the ZIP below to install this exact beta on a new system. Keep existing Marketplace installations managed by Marketplace.
 4. On first install, continue to **Add Patch Panel** once the integration appears. Follow any Home Assistant restart prompt when ready.
 
 **Upgrading an existing entry?** Keep the entry and its pairings. Schedule a brief interruption to restart Home Assistant Core after installing the upgrade. Refresh the browser once Core returns. Verify the installed version, configured providers and bridge setting. The reporter is unchanged from 0.3.0b1.
@@ -19,8 +19,8 @@ On an older system with HACS, use [Custom repositories](https://www.hacs.xyz/doc
 
 ## Install the beta ZIP
 
-1. Download [patch_panel-0.5.0b1.zip](https://github.com/daredoole/PatchPanel/releases/download/v0.5.0b1/patch_panel-0.5.0b1.zip) and [SHA256SUMS](https://github.com/daredoole/PatchPanel/releases/download/v0.5.0b1/SHA256SUMS). Choose the named installation archive. GitHub’s source archives have a different directory structure.
-2. Compare the ZIP’s SHA-256 digest with the line for that exact filename. On Linux, run `sha256sum patch_panel-0.5.0b1.zip` in the download folder. If the digest differs, stop and obtain a fresh copy from the maintainer.
+1. Download [patch_panel-0.6.0b1.zip](https://github.com/daredoole/PatchPanel/releases/download/v0.6.0b1/patch_panel-0.6.0b1.zip) and [SHA256SUMS](https://github.com/daredoole/PatchPanel/releases/download/v0.6.0b1/SHA256SUMS). Choose the named installation archive. GitHub’s source archives have a different directory structure.
+2. Compare the ZIP’s SHA-256 digest with the line for that exact filename. On Linux, run `sha256sum patch_panel-0.6.0b1.zip` in the download folder. If the digest differs, stop and obtain a fresh copy from the maintainer.
 3. Open the directory that contains Home Assistant’s `configuration.yaml`. If a `custom_components/patch_panel` folder already exists, back it up first.
 4. Extract the ZIP **beside** `configuration.yaml`. The ZIP already contains `custom_components`. Check that the directory has only one level with that name.
 5. Plan for a brief interruption and follow Home Assistant’s restart prompt when ready. A browser reload alone cannot load newly installed Python code.
@@ -44,10 +44,10 @@ config/
 For an additional provenance check, run the following in the download directory with GitHub CLI. The command checks the release workflow and tag for this ZIP. Substitute the reporter filename to check the optional download.
 
 ```sh
-gh attestation verify patch_panel-0.5.0b1.zip \
+gh attestation verify patch_panel-0.6.0b1.zip \
   --repo daredoole/PatchPanel \
   --signer-workflow daredoole/PatchPanel/.github/workflows/release.yml \
-  --source-ref refs/tags/v0.5.0b1
+  --source-ref refs/tags/v0.6.0b1
 ```
 
 ## Add Patch Panel
@@ -84,7 +84,7 @@ Remove an entity from the final field to hide its direct install button. Changes
 
 **Inventory** works independently of guest controls. Use one reporter per Linux machine. Reports contain the OS label, package manager, package count, up to 50 package names and available security and restart information. Home Assistant creates a device and a package sensor. Other users with sensor access may see this information.
 
-1. On the Linux machine, use a regular account with Python 3.11+ and the distribution’s maintained `python3-cryptography` package. Download [patch_panel_reporter.py](https://github.com/daredoole/PatchPanel/releases/download/v0.5.0b1/patch_panel_reporter.py) and [SHA256SUMS](https://github.com/daredoole/PatchPanel/releases/download/v0.5.0b1/SHA256SUMS) for this beta. Compare `sha256sum patch_panel_reporter.py` with its entry in the checksums. From a source checkout use `bridge/patch_panel.py` in place of the release filename.
+1. On the Linux machine, use a regular account with Python 3.11+ and the distribution’s maintained `python3-cryptography` package. Download [patch_panel_reporter.py](https://github.com/daredoole/PatchPanel/releases/download/v0.6.0b1/patch_panel_reporter.py) and [SHA256SUMS](https://github.com/daredoole/PatchPanel/releases/download/v0.6.0b1/SHA256SUMS) for this beta. Compare `sha256sum patch_panel_reporter.py` with its entry in the checksums. From a source checkout use `bridge/patch_panel.py` in place of the release filename.
 2. Run `python3 -I patch_panel_reporter.py check` to preview what the reporter will send. This command stays local.
 3. In Patch Panel open **Inventory → Configure pairing**. On the integration page choose **Configure**. Enter a unique machine name, leave the controls switch unchanged and submit. Keep the invitation private. It expires in five minutes.
 4. Run the following command, replacing the example origin with the local address of your Home Assistant instance. Prefer HTTPS with a trusted certificate. Use a trusted local connection for the Home Assistant session. If your LAN resolves the standard Home Assistant hostname, you can omit the address to use `http://homeassistant.local:8123`. The pairing request and inventory are encrypted in either case.

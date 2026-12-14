@@ -10,7 +10,9 @@ Next steps include opt-in backup creation on supported storage, independent chec
 
 ## 0.6 · Vulnerabilities
 
-Match advisories to the installed distribution and package version. Distinguish security repository labels from confirmed exposure. Show references, fix availability, data age and uncertain matches. Test vendor backports.
+The first beta compares installed versions with selected Debian and Ubuntu OVAL rules. Security and Inventory show possible CVE matches, vendor priority, feed time and fixed versions. The [illustrated guide](docs/maintenance.md) describes supported rules and gaps.
+
+Next steps include source package attribution for kernel variants, grouping related binaries by notice, more distributions and filtering for fixes available in configured repositories.
 
 ## 0.7 · Fleet management
 
