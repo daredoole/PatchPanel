@@ -17,6 +17,7 @@ GUIDES = {
     "troubleshooting": "Troubleshooting",
 }
 IMAGES = (
+    "inventory",
     "first-run",
     "machines-phone",
     "docker-phone",
@@ -48,6 +49,9 @@ def render(slug: str) -> str:
                 elif not url.startswith("https://"):
                     raise ValueError(f"Check link in {slug}: {url}")
     body = md.renderer.render(tokens, md.options, {})
+    body = body.replace(
+        "<h2>Pair a Linux machine</h2>", '<h2 id="pair-a-linux-machine">Pair a Linux machine</h2>'
+    )
     nav = "".join(
         f'<a href="{name}.html"'
         + (' aria-current="page"' if name == slug else "")

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.2.0b1
+
+* Adds local, encrypted pairing and revocation for a standalone Linux inventory reporter. Each machine has its own Home Assistant device and sensor. No remote actions are accepted by the reporter.
+* Detects APT and DNF5, separates missing data from zero updates, and flags delayed reports.
+* Adds a read-only Inventory tab, sample data, setup guide and a separately checksummed reporter.
+* Includes the guided Restart All queue for compatible maintenance bridges, with fresh confirmation and verification per guest.
+
 * Adds an illustrated setup guide, a maintenance walkthrough and troubleshooting steps to GitHub and the documentation site.
 
 ## 0.1.0b1

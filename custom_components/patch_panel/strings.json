@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Set up Patch Panel",
-        "description": "Discover Home Assistant update entities and add an admin sidebar panel. No hosts are scanned. Leave bridge controls off unless you operate a trusted compatible bridge. You can enable them later in Configure.",
+        "description": "Add the admin sidebar and discover Home Assistant updates. For encrypted, read-only Linux inventory, leave controls off and choose Configure after setup.",
         "data": {
           "controls": "Allow owner requests to my existing fleet bridge"
         }
@@ -17,12 +17,35 @@
   "options": {
     "step": {
       "init": {
-        "title": "Fleet bridge",
-        "description": "Enable only for a trusted bridge with owner checks. Turning this off hides controls after reload. Disable saved schedules on the bridge before disconnecting.",
+        "title": "Machines and controls",
+        "description": "To pair a Linux reporter, enter one new machine name below. Leave controls off for read-only pairing. Change the legacy bridge setting separately. Disable saved schedules at that bridge before disconnecting.",
         "data": {
-          "controls": "Allow owner requests to my existing fleet bridge"
+          "controls": "Allow owner requests to my existing fleet bridge",
+          "machine": "Add a machine by name",
+          "remove": "Disconnect an existing machine"
         }
+      },
+      "pair": {
+        "title": "Pair {name}",
+        "description": "Run the Patch Panel reporter’s pair command on the machine. Enter this private code at its prompt within five minutes.\n\n`{code}`\n\nEnter the 12 characters printed by that machine below. Then start its reporter.",
+        "data": {
+          "fingerprint": "Machine verification code"
+        }
+      },
+      "revoke": {
+        "title": "Disconnect {name}?",
+        "description": "Stop accepting reports and remove this machine’s inventory device. Stop its reporter separately. Pair again with a new key to reconnect."
       }
+    },
+    "error": {
+      "separate": "Change one setting at a time.",
+      "invalid_name": "Use a unique name of up to 48 characters. Up to 64 machines can be paired.",
+      "waiting": "No pairing request received. Check the local address, clock and code.",
+      "mismatch": "Enter the verification code from the intended machine. If it differs, cancel and start again."
+    },
+    "abort": {
+      "duplicate": "Already paired or machine list changed. Review your devices and start again.",
+      "expired": "The invitation expired. Start a new pairing."
     }
   }
 }

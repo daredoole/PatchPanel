@@ -8,8 +8,8 @@ Use Home Assistant Core **2026.10.4 or later** and an administrator account. Bac
 
 ## Install the beta ZIP
 
-1. Find the **manual installation archive** `patch_panel-0.1.0b1.zip` and its matching `SHA256SUMS`. The source archive also includes development files and has a different directory structure.
-2. Compare the ZIP’s SHA-256 digest with the line for that exact filename. On Linux, run `sha256sum patch_panel-0.1.0b1.zip` in the download folder. If the digest differs, stop and obtain a fresh copy from the maintainer.
+1. Find the **manual installation archive** `patch_panel-0.2.0b1.zip` and its matching `SHA256SUMS`. The source archive also includes development files and has a different directory structure.
+2. Compare the ZIP’s SHA-256 digest with the line for that exact filename. On Linux, run `sha256sum patch_panel-0.2.0b1.zip` in the download folder. If the digest differs, stop and obtain a fresh copy from the maintainer.
 3. Open the directory that contains Home Assistant’s `configuration.yaml`. If a `custom_components/patch_panel` folder already exists, back it up first.
 4. Extract the ZIP **beside** `configuration.yaml`. The ZIP already contains `custom_components`. Check that the directory has only one level with that name.
 5. Plan for a brief interruption and follow Home Assistant’s restart prompt when ready. A browser reload alone cannot load newly installed Python code.
@@ -22,6 +22,8 @@ config/
         ├── manifest.json
         ├── __init__.py
         ├── config_flow.py
+        ├── bridge.py
+        ├── sensor.py
         ├── brand/
         ├── frontend/
         ├── strings.json
@@ -49,6 +51,28 @@ The example shows a weather station on version 1.9 with version 2.0 available. S
 - **Light** and **Dark** change the appearance for this browser. The screenshot uses light mode.
 
 If there are no update entities, the list can be empty even when another machine on the network needs an update. Patch Panel reads Home Assistant state and does not scan your network.
+
+## Pair a Linux machine
+
+**Inventory** works independently of guest controls. Use one reporter per Linux machine. Reports contain the OS label, package manager, package count, up to 50 package names and available security and restart information. Home Assistant creates a device and a package sensor. Other users with sensor access may see this information.
+
+1. On the Linux machine, use a regular account with Python 3.11+ and the distribution’s maintained `python3-cryptography` package. Get `patch_panel_reporter.py` and `SHA256SUMS` from the same release as the integration. Compare `sha256sum patch_panel_reporter.py` with its entry in the checksums. From a source checkout use `bridge/patch_panel.py` in place of the release filename.
+2. Run `python3 -I patch_panel_reporter.py check` to preview what the reporter will send. This command stays local.
+3. In Patch Panel open **Inventory → Configure pairing**. On the integration page choose **Configure**. Enter a unique machine name, leave the controls switch unchanged and submit. Keep the invitation private. It expires in five minutes.
+4. Run the following command, replacing the example origin with the local address of your Home Assistant instance. Prefer HTTPS with a trusted certificate. Use a trusted local connection for the Home Assistant session. If your LAN resolves the standard Home Assistant hostname, you can omit the address to use `http://homeassistant.local:8123`. The pairing request and inventory are encrypted in either case.
+
+```sh
+python3 -I patch_panel_reporter.py pair https://ha.example.net
+```
+
+5. Paste the invitation at the hidden prompt. In Home Assistant enter the 12-character verification code printed on the intended machine and submit. Cancel and start over if the code differs.
+6. Run `python3 -I patch_panel_reporter.py run` under the same account. This runs in the foreground. For a single check use `once`. For persistent reports, use your normal service supervisor to run the foreground command as that unprivileged account with an absolute script path. A [user service example](https://github.com/daredoole/PatchPanel/blob/main/bridge/README.md) is available.
+
+![Read-only inventory showing an APT host, a DNF5 host and a delayed report](images/inventory.png)
+
+Expect a report every five minutes. The panel flags missing reports after 15 minutes. Each check uses the machine’s existing package cache. APT reports a simulated standard upgrade, counts packages from security repositories and checks the restart flag. DNF5 uses cached repositories and leaves security and restart status unknown. Unsupported managers and failed checks have no numeric package count. The reporter cannot refresh indexes, install packages or restart machines.
+
+To disconnect, stop the reporter, open **Configure**, choose **Disconnect an existing machine** and confirm. This revokes the receiver and removes the device. Delete the local credential file when retiring the machine. To replace an existing local pairing after disconnecting, run `pair --replace` with the address and a fresh invitation.
 
 ## Connect an existing bridge
 

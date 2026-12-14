@@ -1,6 +1,8 @@
-# Optional bridge contract
+# Optional maintenance bridge contract
 
-Inventory and actions use existing Home Assistant entities. There is no inbound API on the integration. Providers implementing this contract must be trusted independently. Untrusted users may be able to see or interact with the underlying helpers even when the panel is hidden. Isolate them and enforce every permission at the bridge.
+For the encrypted, read-only Linux reporter, follow [pairing](docs/getting-started.md#pair-a-linux-machine). The protocol below concerns a separate, independently operated maintenance provider.
+
+Maintenance inventory and actions use existing Home Assistant entities. The integration accepts no remote maintenance commands. Providers implementing this contract must be trusted independently. Untrusted users may be able to see or interact with the underlying helpers even when the panel is hidden. Isolate them and enforce every permission at the bridge.
 
 ## Reports
 

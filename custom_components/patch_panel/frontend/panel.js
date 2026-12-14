@@ -9,7 +9,7 @@ import {
   validPlan,
   dispatch,
   intervals,
-} from "./policy.js?v=0.1.0b1";
+} from "./policy.js?v=0.2.0b1";
 
 const now = () => Date.now() / 1000;
 const text = (v) => (["string", "number"].includes(typeof v) ? String(v).slice(0, 512) : "—");
@@ -20,6 +20,8 @@ function el(tag, cls = "", ...nodes) {
   return node;
 }
 const note = (v) => el("small", "", v);
+const inventory = (k, v) =>
+  k.startsWith("sensor.") && typeof v?.attributes?.patch_panel_machine === "string";
 const body = (title, detail) => el("div", "", el("strong", "", title), note(detail));
 const actions = (...buttons) => el("div", "actions", ...buttons);
 const row = (...items) => el("div", "row", ...items);
@@ -54,7 +56,7 @@ class PatchPanel extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const css = el("link");
     css.rel = "stylesheet";
-    css.href = new URL("./panel.css?v=0.1.0b1", import.meta.url).href;
+    css.href = new URL("./panel.css?v=0.2.0b1", import.meta.url).href;
     this.main = el("main");
     this.dialog = el("dialog");
     root.append(css, this.main, this.dialog);
@@ -72,7 +74,7 @@ class PatchPanel extends HTMLElement {
   }
   connectedCallback() {
     this.clock = setInterval(() => {
-      if (this.bridge && this.isConnected) this.draw();
+      if ((this.bridge || this.tab === "Inventory") && this.isConnected) this.draw();
     }, 30000);
     this.draw();
   }
@@ -85,6 +87,7 @@ class PatchPanel extends HTMLElement {
   }
   set panel(p) {
     this.controls = p?.config?.controls === true;
+    this.demo = p?.config?.demo === true;
     this.draw();
   }
   set hass(h) {
@@ -111,11 +114,15 @@ class PatchPanel extends HTMLElement {
       if (
         Object.keys(current).some(
           (k) =>
-            /^(update\.|sensor\.homelab_packages_|input_(button|text)\.lab_)/.test(k) &&
-            current[k] !== prev.states[k],
+            current[k] !== prev.states[k] &&
+            (/^(update\.|sensor\.homelab_packages_|input_(button|text)\.lab_)/.test(k) ||
+              inventory(k, current[k]) ||
+              inventory(k, prev.states[k])),
         ) ||
         Object.keys(prev.states).some(
-          (k) => /^(update\.|sensor\.homelab_packages_)/.test(k) && !current[k],
+          (k) =>
+            !current[k] &&
+            (/^(update\.|sensor\.homelab_packages_)/.test(k) || inventory(k, prev.states[k])),
         )
       )
         this.draw();
@@ -365,7 +372,14 @@ class PatchPanel extends HTMLElement {
     const position = this.main.scrollTop;
     const hosts = array(a?.hosts).filter(isHost);
     const pending = a?.pending;
-    const view = (this.tab ||= hosts.length ? "Machines" : "Home Assistant");
+    const paired = Object.entries(states)
+      .filter(([k, v]) => inventory(k, v))
+      .map(([, v]) => v.attributes);
+    const view = (this.tab ||= hosts.length
+      ? "Machines"
+      : paired.length
+        ? "Inventory"
+        : "Home Assistant");
     const native = Object.keys(states).filter((k) => /^update\.[a-z0-9_]+$/.test(k));
     const updates = native.filter((k) => states[k].state === "on");
     const area = el("article");
@@ -378,7 +392,11 @@ class PatchPanel extends HTMLElement {
           "div",
           "",
           el("h1", "", "Patch Panel"),
-          note("Home Assistant" + (hosts.length ? " · " + hosts.length + " machines" : "")),
+          note(
+            "Home Assistant" +
+              (hosts.length ? " · " + hosts.length + " managed" : "") +
+              (paired.length ? " · " + paired.length + " paired" : ""),
+          ),
         ),
         actions(
           this.mobile
@@ -422,10 +440,11 @@ class PatchPanel extends HTMLElement {
     const nav = el("nav");
     for (const t of [
       ...(hosts.length ? ["Machines", "Docker", "Automatic Updates", "Activity"] : []),
+      "Inventory",
       "Home Assistant",
     ])
       nav.append(btn(t, () => this.change(t), view === t ? "active" : ""));
-    if (hosts.length) area.append(nav);
+    area.append(nav);
     if (this.waiting) {
       const r = this.waiting;
       if (r.key === "plan" && a?.schedule?.plan?.v >= r.plan.v) {
@@ -539,7 +558,95 @@ class PatchPanel extends HTMLElement {
             );
         }
     }
-    if (!hosts.length || view === "Home Assistant") {
+    if (view === "Inventory") {
+      const setup = el("a", "setup", "Configure pairing");
+      setup.href = this.demo
+        ? "getting-started.html#pair-a-linux-machine"
+        : "/config/integrations/integration/patch_panel";
+      area.append(row(body("Paired machines", "Read-only · Reports every five minutes"), setup));
+      if (!paired.length)
+        area.append(
+          el(
+            "section",
+            "pad",
+            el("strong", "", "Add your first Linux machine"),
+            el(
+              "p",
+              "",
+              "Open Configure, enter a machine name and use the five-minute invitation with the Patch Panel reporter. No Home Assistant token is needed.",
+            ),
+          ),
+        );
+      const grid = el("div", "inventory");
+      for (const d of paired) {
+        const pending = !d.reported,
+          stale = d.stale || now() - d.reported >= 900 || this.h.connected === false;
+        const known = !pending && !stale && Number.isSafeInteger(d.count);
+        const state = pending
+          ? "Waiting for first report"
+          : stale
+            ? "Report delayed"
+            : d.manager === "unsupported"
+              ? "Unsupported package manager"
+              : !known
+                ? "Check unavailable"
+                : d.count === 0
+                  ? "No updates in cache"
+                  : d.count + " package update" + (d.count === 1 ? "" : "s");
+        const section = el(
+          "section",
+          "pad",
+          el("strong", "", d.patch_panel_machine),
+          note(pending ? "Start the reporter on this machine" : fmt(d.reported)),
+          el("h3", known ? "" : "delayed", state),
+        );
+        if (!pending && !stale) {
+          section.append(note(text(d.os) + " · " + text(d.manager).toUpperCase()));
+          if (known)
+            section.append(
+              note(
+                d.security == null
+                  ? "Security status unknown"
+                  : text(d.security) + " from security repositories",
+              ),
+            );
+          section.append(
+            note(
+              d.reboot === true
+                ? "Restart required"
+                : d.reboot === false
+                  ? "No restart flag"
+                  : "Restart status unknown",
+            ),
+          );
+          const items = array(d.packages).slice(0, 50);
+          if (known && items.length) {
+            const details = el(
+              "details",
+              "",
+              el("summary", "", "Packages · " + items.length + " of " + d.count),
+              el("p", "", items.map(text).join(", ")),
+            );
+            this.inventoryOpen ??= new Set();
+            details.open = this.inventoryOpen.has(d.patch_panel_machine);
+            details.ontoggle = () => {
+              if (details.isConnected)
+                this.inventoryOpen[details.open ? "add" : "delete"](d.patch_panel_machine);
+            };
+            section.append(details);
+          }
+        }
+        grid.append(section);
+      }
+      area.append(
+        grid,
+        el(
+          "p",
+          "",
+          "Counts use cached package metadata. A recent report can still use an old package index. Pairing never enables installs or restarts.",
+        ),
+      );
+    } else if (!hosts.length || view === "Home Assistant") {
       area.append(
         row(
           input("search", "Search updates", this.query, (v) => {

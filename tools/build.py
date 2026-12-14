@@ -14,6 +14,8 @@ BASE = ROOT / "custom_components" / DOMAIN
 FILES = (
     "__init__.py",
     "config_flow.py",
+    "bridge.py",
+    "sensor.py",
     "manifest.json",
     "strings.json",
     "translations/en.json",
@@ -65,7 +67,26 @@ def check():
                     )
                     require(
                         all(
-                            n.split(".")[0] in ("homeassistant", "pathlib", "probatio", "")
+                            n.split(".")[0]
+                            in (
+                                "homeassistant",
+                                "pathlib",
+                                "probatio",
+                                "",
+                                "bridge",
+                                "asyncio",
+                                "base64",
+                                "hashlib",
+                                "hmac",
+                                "time",
+                                "collections",
+                                "datetime",
+                                "typing",
+                                "json",
+                                "re",
+                                "aiohttp",
+                                "cryptography",
+                            )
                             for n in imports
                         ),
                         "Review dependency",
@@ -113,7 +134,15 @@ def build(tag=None):
     with ZipFile(target) as z:
         require(z.testzip() is None and len(z.namelist()) == len(FILES), "Broken archive")
     checksum = hashlib.sha256(target.read_bytes()).hexdigest()
-    (dist / "SHA256SUMS").write_text(f"{checksum}  {target.name}\n")
+    reporter = ROOT / "bridge" / "patch_panel.py"
+    require(
+        not reporter.is_symlink() and not reporter.parent.is_symlink(), "Unsafe reporter source"
+    )
+    ast.parse(reporter.read_text(), feature_version=(3, 11))
+    program = dist / "patch_panel_reporter.py"
+    program.write_bytes(reporter.read_bytes())
+    digest = hashlib.sha256(program.read_bytes()).hexdigest()
+    (dist / "SHA256SUMS").write_text(f"{checksum}  {target.name}\n{digest}  {program.name}\n")
     print(target.name, checksum, target.stat().st_size, "bytes")
 
 

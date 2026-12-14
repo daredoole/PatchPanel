@@ -1,7 +1,7 @@
 <p align="center"><img src="custom_components/patch_panel/brand/icon.png" width="88" alt=""></p>
 <h1 align="center">Patch Panel</h1>
 <p align="center"><strong>Home Assistant updates and homelab maintenance in one sidebar.</strong></p>
-<p align="center">Home Assistant 2026.10.4+ &nbsp; · &nbsp; Beta 0.1.0b1 &nbsp; · &nbsp; <a href="LICENSE">MIT</a></p>
+<p align="center">Home Assistant 2026.10.4+ &nbsp; · &nbsp; Beta 0.2.0b1 &nbsp; · &nbsp; <a href="LICENSE">MIT</a></p>
 <p align="center"><a href="#installation">Install</a> &nbsp; · &nbsp; <a href="docs/getting-started.md">First run</a> &nbsp; · &nbsp; <a href="docs/maintenance.md">Maintenance windows</a> &nbsp; · &nbsp; <a href="docs/troubleshooting.md">Troubleshooting</a> &nbsp; · &nbsp; <a href="https://github.com/sponsors/daredoole">Sponsor</a></p>
 
 Patch Panel finds the updates your Home Assistant integrations already report. Review installed and available versions, search by device name, and open the provider’s update dialog. No YAML, credentials or agent are needed for this view.
@@ -10,11 +10,19 @@ Patch Panel finds the updates your Home Assistant integrations already report. R
 
 ## Installation
 
-1. **Install the component.** For this beta, verify `patch_panel-0.1.0b1.zip` against `SHA256SUMS` and extract it into your Home Assistant configuration directory. The result should be `config/custom_components/patch_panel/manifest.json`. [Detailed installation and Marketplace instructions](docs/getting-started.md).
+1. **Install the component.** For this beta, verify `patch_panel-0.2.0b1.zip` against `SHA256SUMS` and extract it into your Home Assistant configuration directory. The result should be `config/custom_components/patch_panel/manifest.json`. [Detailed installation and Marketplace instructions](docs/getting-started.md).
 2. **Add the integration.** After Home Assistant loads the component, open **Settings → Devices & services → Add integration → Patch Panel**. Leave **Allow owner requests to my existing fleet bridge** off for native updates.
 3. **Open Patch Panel** as an administrator. Select **Review** to see the provider’s options. Use **Show all** if the available list is empty.
 
 ## Add your homelab
+
+**New in 0.2** · Open **Inventory → Configure pairing** to add a Linux machine. The [standalone reporter](bridge/patch_panel.py) detects APT or DNF5 and sends encrypted reports over your LAN. Home Assistant creates a device and package sensor. You need no SSH key, Home Assistant token or listener on the machine. [Pair your first machine](docs/getting-started.md#pair-a-linux-machine).
+
+![Dark Inventory view with package counts, restart status and a delayed report](docs/images/inventory.png)
+
+### Optional maintenance controls
+
+The portable reporter is read-only. Install and restart actions need an independently authorized maintenance service.
 
 An existing [compatible bridge](BRIDGE.md) adds the machine inventory below. The bridge reports package and Docker changes and decides which actions are permitted. Patch Panel does not install a host agent or connect to machines over SSH.
 
@@ -50,7 +58,7 @@ The owner can select days, times and machines separately for installations and r
 - [Troubleshooting and recovery](docs/troubleshooting.md) covers missing actions, stale reports and rollback.
 - [Bridge contract](BRIDGE.md) and [security model](SECURITY.md) describe the trust boundary and supported entities.
 
-All pictures use sample data. Try the [interactive demo](https://daredoole.github.io/PatchPanel/) after the first Pages deployment, or [run it locally](CONTRIBUTING.md).
+All pictures use sample data. Try the [interactive demo](https://daredoole.github.io/PatchPanel/) or [run it locally](CONTRIBUTING.md).
 
 ## Community
 

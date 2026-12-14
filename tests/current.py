@@ -21,7 +21,7 @@ async def check():
         hass.http = SimpleNamespace(async_register_static_paths=register)
         assert form(False)({}) == {"controls": False}
         for option in [False, True, False]:
-            entry = SimpleNamespace(options={"controls": option})
+            entry = SimpleNamespace(data={}, options={"controls": option})
             assert await async_setup_entry(hass, entry)
             panel = hass.data[frontend.DATA_PANELS][PANEL]
             assert panel.require_admin and panel.config["controls"] is option
