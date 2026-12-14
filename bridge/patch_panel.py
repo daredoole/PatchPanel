@@ -4,6 +4,7 @@ import argparse
 import base64
 import getpass
 import hashlib
+import hmac
 import http.client
 import json
 import os
@@ -111,7 +112,15 @@ def inventory():
 
 
 def route(key):
-    return "pp2_" + hashlib.sha256(key.encode("ascii")).hexdigest()
+    # Derive a public routing identifier from the randomly generated machine key.
+    return (
+        "pp2_" + hmac.digest(base64.urlsafe_b64decode(key), b"patch-panel/v2/route", "sha256").hex()
+    )
+
+
+def fingerprint(key: str) -> str:
+    # Keep the short confirmation code independent of public webhook identifiers.
+    return hmac.digest(base64.urlsafe_b64decode(key), b"patch-panel/v2/verify", "sha256").hex()[:12]
 
 
 def send(address, key, plain):
@@ -159,7 +168,7 @@ def pair(address, path):
     with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as tmp:
         json.dump({"address": address, "key": key}, tmp)
     os.replace(tmp.name, path)
-    print("Enter this machine verification code in Home Assistant:", route(key)[4:16])
+    print("Enter this machine verification code in Home Assistant:", fingerprint(key))
     print("After saving in Home Assistant, start the reporter with the run command.")
 
 

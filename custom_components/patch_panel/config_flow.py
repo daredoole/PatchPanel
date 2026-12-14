@@ -15,7 +15,7 @@ from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 
 from . import DOMAIN
-from .bridge import Pairing, identifier
+from .bridge import Pairing, fingerprint, identifier
 
 
 def form(controls: bool) -> probatio.Schema:
@@ -116,7 +116,7 @@ class PatchOptions(OptionsFlowWithReload):
         if user_input is not None:
             if not invite.secret:
                 errors["base"] = "waiting"
-            elif user_input["fingerprint"].strip().lower() != identifier(invite.secret)[4:16]:
+            elif user_input["fingerprint"].strip().lower() != fingerprint(invite.secret):
                 errors["fingerprint"] = "mismatch"
             else:
                 machines = dict(self.config_entry.data.get("machines", {}))

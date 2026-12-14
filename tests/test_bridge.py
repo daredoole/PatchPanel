@@ -57,10 +57,11 @@ async def test_pair_report_revoke(hass, enable_custom_integrations, hass_client_
     key = agent.load(path)["key"]
     uid = agent.route(key)
     assert uid == identifier(key)
+    assert agent.fingerprint(key) not in uid
     assert (
         "mismatch" in (await opts.async_configure(fid, {"fingerprint": "wrong"}))["errors"].values()
     )
-    result = await opts.async_configure(fid, {"fingerprint": uid[4:16]})
+    result = await opts.async_configure(fid, {"fingerprint": agent.fingerprint(key)})
     assert result["type"] == FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.options["controls"] is False
@@ -92,9 +93,9 @@ async def test_pair_report_revoke(hass, enable_custom_integrations, hass_client_
     duplicate = await opts.async_configure(duplicate["flow_id"], {"machine": "Another"})
     second = duplicate["description_placeholders"]["code"]
     await hass.async_add_executor_job(agent.send, url, second, base64.urlsafe_b64decode(key))
-    assert (await opts.async_configure(duplicate["flow_id"], {"fingerprint": uid[4:16]}))[
-        "reason"
-    ] == "duplicate"
+    assert (
+        await opts.async_configure(duplicate["flow_id"], {"fingerprint": agent.fingerprint(key)})
+    )["reason"] == "duplicate"
     assert await post(cipher.encrypt_at_time(json.dumps(REPORT).encode(), now)) == 409
     with patch.object(hass.config_entries, "async_unload_platforms", return_value=False):
         assert not await async_unload_entry(hass, entry)

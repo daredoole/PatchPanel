@@ -77,6 +77,7 @@ def check():
                                 "asyncio",
                                 "base64",
                                 "hashlib",
+                                "hmac",
                                 "time",
                                 "collections",
                                 "datetime",

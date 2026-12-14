@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import hashlib
+import hmac
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -25,7 +26,15 @@ INVALID_REQUEST = (
 
 
 def identifier(key: str) -> str:
-    return "pp2_" + hashlib.sha256(key.encode("ascii")).hexdigest()
+    # Derive a public routing identifier from the randomly generated machine key.
+    return (
+        "pp2_" + hmac.digest(base64.urlsafe_b64decode(key), b"patch-panel/v2/route", "sha256").hex()
+    )
+
+
+def fingerprint(key: str) -> str:
+    # Keep the short confirmation code independent of public webhook identifiers.
+    return hmac.digest(base64.urlsafe_b64decode(key), b"patch-panel/v2/verify", "sha256").hex()[:12]
 
 
 def listen(
