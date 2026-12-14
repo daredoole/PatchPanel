@@ -1,17 +1,18 @@
-"""An admin panel using only existing HA state and permissions."""
+"""Admin panel with optional read-only inventory sensors."""
 
 from pathlib import Path
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.components.http.server import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
 
 DOMAIN = "patch_panel"
 PANEL = "patch-panel"
 STATIC = "/patch_panel_static"
-VERSION = "0.1.0b1"
+VERSION = "0.2.0b1"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -23,6 +24,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             [StaticPathConfig(STATIC, str(Path(__file__).parent / "frontend"), cache_headers=False)]
         )
         hass.data[DOMAIN] = True
+    entry.runtime_data = bool(entry.data.get("machines"))
+    if entry.runtime_data:
+        await hass.config_entries.async_forward_entry_setups(entry, [Platform.SENSOR])
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL,
@@ -39,5 +43,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Remove our panel. HA owns the static route until shutdown."""
+    if entry.runtime_data and not await hass.config_entries.async_unload_platforms(
+        entry, [Platform.SENSOR]
+    ):
+        return False
     frontend.async_remove_panel(hass, PANEL, warn_if_unknown=False)
     return True

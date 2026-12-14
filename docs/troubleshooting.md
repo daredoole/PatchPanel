@@ -15,6 +15,12 @@ If a request times out, check the last bridge result and the guest’s current s
 
 ## Bridge reports and controls
 
+**Pairing times out.** Confirm both clocks are synchronized and Home Assistant sees a local source address. Use a direct LAN origin without a path, username or query string. Redirects are refused. An HTTP success status alone does not establish pairing. Use a new invitation after cancellation or expiry.
+
+**Waiting or delayed.** Run `python3 -I patch_panel_reporter.py once` as the original user. The reporter reads an owner-only file at `~/.config/patch-panel/machine.json`. Keep it private. After a reload, wait for the next report. A machine with no supported cache can report without a numeric count. Run `check` locally to inspect the result.
+
+**Inventory has no restart button.** This is intentional. The portable reporter only sends inventory. Native update providers and the optional maintenance bridge authorize their own actions.
+
 **Only Home Assistant updates appear.** Machine tabs require a valid bridge report with at least one host. Check `sensor.homelab_updates` in Developer Tools → States. If you do not operate a compatible bridge, the native list is the expected result. Creating a sensor or button manually does not install an updater.
 
 **Inventory is visible but actions are missing.** Confirm owner access and the setting under **Patch Panel → Configure**. The bridge must be online, idle and reporting eligible operations. A stopped guest, a report-only machine or a stale report can hide actions. Check the bridge’s policy before changing permissions.

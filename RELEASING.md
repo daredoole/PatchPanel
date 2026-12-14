@@ -1,6 +1,6 @@
 # Beta verification
 
-Start with [repository settings](docs/GITHUB.md). The release tag for this beta is `v0.1.0b1`. The draft workflow attests both the ZIP and the checksum file. Verify provenance after publication with `gh attestation verify dist/patch_panel-0.1.0b1.zip --repo daredoole/PatchPanel`.
+Start with [repository settings](docs/GITHUB.md). The release tag for this beta is `v0.2.0b1`. The draft workflow attests the ZIP, standalone reporter and checksum file. Verify each with `gh attestation verify <file> --repo daredoole/PatchPanel`.
 
 ## Local checks
 

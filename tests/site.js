@@ -63,6 +63,13 @@ try {
   await page.locator("summary").first().click();
   await page.getByText("Security · curl, libcurl4").waitFor();
   await size(1050);
+  await click("Inventory");
+  await page.getByText("Studio server", { exact: true }).waitFor();
+  await page.locator("summary").first().click();
+  await size(980);
+  await shot("inventory");
+  await click("Machines");
+  await size(1050);
   if (capture) await page.locator("section[aria-label]").screenshot({ path: "docs/preview.png" });
   await size(430);
   await shot("machines-phone");
@@ -136,7 +143,7 @@ try {
   await offline.context().setOffline(true);
   await offline.goto(new URL("../_site/PatchPanel-guide.html", import.meta.url).href);
   assert.equal(await offline.locator("article").count(), 3);
-  assert.equal(await offline.locator("main img").count(), 7);
+  assert.equal(await offline.locator("main img").count(), 8);
   await offline.locator("main img").evaluateAll(async (images) => {
     for (const img of images) {
       if (!img.src.startsWith("data:image/png;base64,"))

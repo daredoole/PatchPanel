@@ -93,6 +93,46 @@ try {
     };
   });
   await page.getByText(/Unavailable ·/).waitFor();
+  await click("Inventory");
+  await page.getByText("Add your first Linux machine").waitFor();
+  assert.equal(
+    await page.getByRole("link", { name: "Configure pairing" }).getAttribute("href"),
+    "/config/integrations/integration/patch_panel",
+  );
+  await page.evaluate(() => {
+    const attributes = {
+      patch_panel_machine: "Office PC",
+      reported: Math.floor(Date.now() / 1000),
+      manager: "apt",
+      os: "Debian",
+      count: 1,
+      security: 1,
+      packages: ["sample"],
+      reboot: true,
+    };
+    card.hass = {
+      ...h,
+      states: {
+        "sensor.paired": { attributes },
+        "sensor.pending": { attributes: { patch_panel_machine: "Waiting" } },
+      },
+    };
+  });
+  await page.getByText("1 package update", { exact: true }).waitFor();
+  await page.getByText("Waiting for first report").waitFor();
+  await page.locator("summary").first().click();
+  await page.getByText("sample", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Restart", exact: true }).count(), 0);
+  await page.evaluate(() => {
+    const a = card.h.states["sensor.paired"].attributes;
+    card.hass = { ...h, states: { "sensor.paired": { attributes: { ...a, stale: true } } } };
+  });
+  await page.getByText("Report delayed", { exact: true }).waitFor();
+  assert.equal(await page.getByText("sample", { exact: true }).count(), 0);
+  await page.evaluate(() => {
+    card.hass = { ...h, states: {} };
+  });
+  await page.getByText("Add your first Linux machine").waitFor();
   await page.evaluate(() => {
     const t = (Date.now() / 1000) | 0;
     window.states = {};

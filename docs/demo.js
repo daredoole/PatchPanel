@@ -31,6 +31,36 @@ const data = {
   history: [{ job: "Package inventory", status: "Two machines checked", time: now() - 60 }],
 };
 const states = {
+  "sensor.studio": {
+    state: "3",
+    attributes: {
+      patch_panel_machine: "Studio server",
+      os: "Debian 13",
+      manager: "apt",
+      count: 3,
+      security: 1,
+      reboot: true,
+      packages: ["curl", "libcurl4", "tzdata"],
+      reported: now() - 34,
+    },
+  },
+  "sensor.office": {
+    state: "0",
+    attributes: {
+      patch_panel_machine: "Office PC",
+      os: "Fedora Workstation",
+      manager: "dnf",
+      count: 0,
+      security: null,
+      reboot: null,
+      packages: [],
+      reported: now() - 163,
+    },
+  },
+  "sensor.lab": {
+    state: "unknown",
+    attributes: { patch_panel_machine: "Test bench", stale: true, reported: now() - 1200 },
+  },
   "update.demo_bridge": {
     state: "on",
     attributes: { friendly_name: "Weather station", installed_version: "1.9", latest_version: "2.0" },
@@ -100,7 +130,7 @@ panel.addEventListener("hass-more-info", () => {
   feedback.textContent = "The installed version opens the device provider’s update dialog here.";
   feedback.scrollIntoView({ block: "nearest" });
 });
-panel.panel = { config: { controls: true } };
+panel.panel = { config: { controls: true, demo: true } };
 render();
 setInterval(() => {
   data.heartbeat = now();
