@@ -121,6 +121,14 @@ The saved example looks like this.
 - Only selected running guests qualify. A compatible bridge checks package metadata, runs one installation at a time and pauses on failure. A job already in progress can finish after the end time.
 - Docker replacements, the hypervisor and Home Assistant updates stay manual. The install window covers approved guest packages and eligible tools.
 
+### Skip dates and receive summaries
+
+On a compatible bridge, choose **Add blackout** under **Exceptions & notifications**. Enter up to two ranges in chronological order. For one day, use the same date twice. Both dates are included in Eastern time. A Sunday night window ending Monday at 02:00 is skipped if Monday is blocked. One ending at exactly midnight can still run. Periodic inventory checks continue.
+
+Choose **Maintenance notifications** to receive aggregate counts in Home Assistant. **Off** is the default. **Failures only** reports a failed automatic window. **Failures and summaries** also reports completed windows. Other Home Assistant users may see notifications. Activity shows the latest window even with notifications off.
+
+Select **Review changes** to check the next three windows in your browser’s time zone before saving. The bridge skips a window with a nonexistent clock boundary in spring and uses the first occurrence of a repeated time in fall. Verify the accepted schedule after saving. The 255-character helper limit may require fewer targets or ranges.
+
 ## Confirm a restart
 
 A restart reminder reports a guest that still needs a reboot. Select **Select for restart** in the reminder or **Restart** on the machine. Wait for the pending request, then choose **Review**. Confirm the exact guest ID before pressing **Restart now**.

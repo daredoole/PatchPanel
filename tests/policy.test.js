@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   permitted,
+  schedulePreview,
+  validBlackouts,
   orderRollout,
   rolloutBlock,
   providerOffer,
@@ -463,4 +465,78 @@ test("rollout blocks failures, incomplete reports, revoked access and missing he
   }
   host.safety.services = false;
   assert(block({}, "dependency"));
+});
+
+test("extended plans require bridge support and cannot silently drop blackout rules", () => {
+  const { h, a, calls } = fixture();
+  const send = (p) => dispatch(h, true, { key: "plan", plan: p }, t);
+  const extended = { ...plan, b: [[20261223, 20261228]], n: 2 };
+  assert.throws(() => send(extended));
+  a.schedule.automation = 1;
+  assert.throws(() => send(extended));
+  a.schedule.zone = "America/New_York";
+  for (const n of [3, null, true, "1"]) assert.throws(() => send({ ...extended, n }));
+  for (const b of [
+    null,
+    ["20260201"],
+    [[1]],
+    [[20260229, 20260301]],
+    [[20991232, 20991232]],
+    [[19991231, 20000101]],
+    [[20260310, 20260305]],
+    [
+      [20260101, 20260301],
+      [20260301, 20260302],
+    ],
+    [[], [], []],
+  ]) {
+    assert(!validBlackouts(b));
+    assert.throws(() => send({ ...extended, b }));
+  }
+  assert.equal(calls.length, 0);
+  send(extended);
+  assert.deepEqual(JSON.parse(calls[0][2].value), extended);
+  a.schedule.plan = { ...extended, v: 1 };
+  assert.throws(() => send(plan));
+  send({ ...extended, b: [], n: 0 });
+  assert(
+    validBlackouts([
+      [20240229, 20240301],
+      [20240302, 20240302],
+    ]),
+  );
+});
+test("Eastern calendar uses the first repeated boundary and skips nonexistent times", () => {
+  const next = (start, end, date, blocks = [], days = "7") =>
+    schedulePreview([true, days, start, end, []], blocks, Date.parse(date) / 1000).map((pair) =>
+      pair.map((t) => new Date(t * 1000).toISOString().slice(0, 16)),
+    );
+  assert.deepEqual(next("01:15", "02:30", "2026-11-01")[0], [
+    "2026-11-01T05:15",
+    "2026-11-01T07:30",
+  ]);
+  assert.equal(next("02:15", "03:30", "2027-03-13")[0][0], "2027-03-21T06:15");
+  assert.equal(next("01:15", "02:30", "2027-03-13")[0][0], "2027-03-21T05:15");
+  assert.equal(next("03:00", "04:00", "2026-12-20T08:00:00Z")[0][0], "2026-12-27T08:00");
+  assert.equal(
+    next("23:00", "03:00", "2026-12-20", [[20261221, 20261224]])[0][0],
+    "2026-12-28T04:00",
+  );
+  assert.equal(
+    next("23:00", "00:00", "2026-12-20", [[20261221, 20261224]])[0][0],
+    "2026-12-21T04:00",
+  );
+  assert.equal(
+    next("15:00", "18:00", "2026-12-20", [
+      [20261220, 20271231],
+      [20280102, 20280102],
+    ])[0][0],
+    "2028-01-09T20:00",
+  );
+  assert.deepEqual(next("15:00", "15:00", "2026-12-20"), []);
+  assert.deepEqual(schedulePreview([false, "7", "03:00", "04:00", []], [], t), []);
+  assert.deepEqual(next("03:00", "05:00", "2026-12-20", [], ""), []);
+  assert.deepEqual(next("03:00", "", "2026-12-20"), []);
+  assert.deepEqual(next("", "03:00", "2026-12-20"), []);
+  assert.deepEqual(next("01:00", "03:00", "2026-12-20", [[0, 0]]), []);
 });

@@ -25,6 +25,7 @@ The selection is a UI preference keyed by entity ID. A replacement can reuse an 
 * A native provider owns its update action, checks, screen and rollback. Evaluate it separately. Repository labels are package metadata, not a complete vulnerability assessment.
 * Owners can invoke helpers outside the UI. A compatible bridge must reject requests independently of sidebar visibility, enforce a fixed local allowlist, verify identity and refuse replays. Use protected authenticated transport, scoped credentials, verified host identities and an independent recovery path. Restrict access to any privileged executor. The package cannot verify a third-party bridge's implementation.
 * No automatic remote enrollment, telemetry or browser network client. The only browser preference stored is appearance. The static directory contains code and styles only. Do not add secrets or reports to it.
+* Opt-in maintenance notifications can reveal aggregate activity to other Home Assistant users. Keep them disabled on shared systems where that information is sensitive. Blackouts apply only to scheduled install and reminder windows. They leave manual actions, running work and inventory checks alone.
 * Deleting the UI leaves accepted schedules at the provider. Disable those first. On suspected compromise isolate the executor, pause unattended operations and inspect the provider audit trail before resuming.
 
 ## Reporting

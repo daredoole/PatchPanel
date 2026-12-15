@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.8.0b1
+
+* Adds optional blackout dates, three-window previews and maintenance summaries with compatible bridges. Schedules remain in Eastern time. Each guest restart still requires manual confirmation.
+* Adds opt-in Home Assistant notifications for failures or failures and summaries. Existing schedules retain their settings.
+* Refreshes the demo and illustrated guide. Tests clean installation and upgrades from 0.2.0b1 and 0.7.0b1.
+
 ## 0.7.0b1
 
 * Adds manual fleet rollouts with service groups, impact ratings, dependency ordering, an explicit canary and affected-service previews. Selections never include unrequested prerequisites.
