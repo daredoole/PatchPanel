@@ -19,6 +19,7 @@ GUIDES = {
 IMAGES = (
     "inventory",
     "first-run",
+    "setup",
     "machines-phone",
     "rollout",
     "advisories",

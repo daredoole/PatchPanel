@@ -65,6 +65,41 @@ try {
   });
   assert.equal(await page.locator("section .row").count(), 60);
   assert.equal(await page.locator("b").count(), 0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const setup = page.getByRole("button", { name: "Setup", exact: true });
+  await setup.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await page.evaluate(() => card.shadowRoot.activeElement.tagName), "H1");
+  assert.equal(await page.locator(".sources .row").count(), 8);
+  assert.equal(await page.locator(".sources b").count(), 0);
+  assert.match(await page.locator(".visually-hidden").textContent(), /5000/);
+  await click("Next");
+  await click("Previous");
+  await field("Find a source").fill("Service 4999");
+  assert.equal(await page.locator(".sources .row").count(), 1);
+  await page.evaluate(() => {
+    card.draw();
+  });
+  assert(await field("Find a source").evaluate((e) => e.matches(":focus")));
+  await field("Find a source").fill("no matching source");
+  await page.getByText("No matching sources", { exact: true }).waitFor();
+  await page.evaluate(() => {
+    card.hass = { ...h, language: "es-MX", connected: false };
+  });
+  await page
+    .locator("main")
+    .getByText(/Sin conexión/)
+    .waitFor();
+  await field("Buscar una fuente").fill("");
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 830 });
+    assert(await page.evaluate(() => card.main.scrollWidth <= card.main.clientWidth + 1));
+  }
+  await click("Volver");
+  await page.evaluate(() => {
+    card.hass = h;
+  });
+  assert.deepEqual(await page.evaluate(() => calls), []);
   await click("Review");
   assert.deepEqual(await page.evaluate(() => opened), ["update.app_1"]);
   await click("Show more");
@@ -128,6 +163,13 @@ try {
   });
   await page.getByText("1 package update", { exact: true }).waitFor();
   await page.getByText("Waiting for first report").waitFor();
+  await click("Setup");
+  await page.getByText(/recent reports/).waitFor();
+  assert.equal(
+    await page.getByRole("link", { name: "Pairing settings" }).getAttribute("href"),
+    "/config/integrations/integration/patch_panel",
+  );
+  await click("Back");
   await page.locator("summary").first().click();
   await page.getByText("sample", { exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Restart", exact: true }).count(), 0);
@@ -192,6 +234,18 @@ try {
   await page.evaluate(() => {
     card.panel = { config: { sources: config } };
   });
+  await click("Setup");
+  assert.equal(await installs(), 0);
+  await field("Find a source").fill("mqtt");
+  await page.locator(".sources").getByText("Docker", { exact: true }).waitFor();
+  await page.evaluate(() => {
+    card.panel = { config: { sources: { ...config, linux: ["update.missing"] } } };
+  });
+  await page.getByText("update.missing", { exact: true }).waitFor();
+  await page.evaluate(() => {
+    card.panel = { config: { sources: config } };
+  });
+  await click("Back");
   await click("Install");
   await click("Cancel");
   await click("Install");
@@ -315,7 +369,15 @@ try {
     };
     setReport({});
   });
-  await click("Machines");
+  await click("Setup");
+  await page.locator(".onboarding").getByText("0 / 1 passed backup and health checks").waitFor();
+  await patch({ failed: true });
+  await page
+    .locator(".onboarding")
+    .getByText(/Bridge report unavailable/)
+    .waitFor();
+  await patch({ failed: false });
+  await click("View machines");
   await page.evaluate(() => {
     window.previousHosts = report.hosts;
     window.previousHistory = report.history;
@@ -470,6 +532,9 @@ try {
     h.user = { is_owner: true, is_admin: true };
     setReport({});
   });
+  await click("Setup");
+  await page.getByText("Owner requests enabled", { exact: true }).waitFor();
+  await click("Back");
   await click("Restart");
   const expires = Date.now() / 1000 + 150;
   await patch({ pending: "restart_7", expires });

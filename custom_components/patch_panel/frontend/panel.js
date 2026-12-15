@@ -18,7 +18,7 @@ import {
   schedulePreview,
   dispatch,
   intervals,
-} from "./policy.js?v=0.8.0b1";
+} from "./policy.js?v=0.9.0b1";
 
 const impacts = ["Low impact", "Standard", "Critical"];
 const now = () => Date.now() / 1000;
@@ -252,6 +252,7 @@ const pages = {
   Tools: ["terminal", "Tools"],
   Inventory: ["box", "Inventory"],
   Activity: ["activity", "Activity"],
+  Setup: ["shield", "Setup"],
 };
 const icon = (name) => {
   const i = el("span", "glyph " + name);
@@ -285,12 +286,15 @@ class PatchPanel extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const css = el("link");
     css.rel = "stylesheet";
-    css.href = new URL("./panel.css?v=0.8.0b1", import.meta.url).href;
+    css.href = new URL("./panel.css?v=0.9.0b1", import.meta.url).href;
     this.main = el("main");
     this.dialog = el("dialog");
     this.nav = el("nav");
     this.nav.setAttribute("aria-label", "Patch Panel");
-    root.append(css, this.nav, this.main, this.dialog);
+    this.live = el("div", "visually-hidden");
+    this.live.setAttribute("role", "status");
+    this.live.setAttribute("aria-atomic", "true");
+    root.append(css, this.nav, this.main, this.dialog, this.live);
     this.query = "";
     this.machineFilter = "All";
     this.machineQuery = "";
@@ -308,7 +312,10 @@ class PatchPanel extends HTMLElement {
   }
   connectedCallback() {
     this.clock = setInterval(() => {
-      if ((this.nativeJob || this.bridge || this.tab === "Inventory") && this.isConnected)
+      if (
+        (this.nativeJob || this.bridge || ["Inventory", "Setup"].includes(this.tab)) &&
+        this.isConnected
+      )
         this.draw();
     }, 30000);
     this.draw();
@@ -341,6 +348,7 @@ class PatchPanel extends HTMLElement {
       !prev ||
       changed ||
       prev.user !== h.user ||
+      prev.language !== h.language ||
       prev.entities !== h.entities ||
       prev.connected !== h.connected ||
       prev.states[networkScore] !== h.states[networkScore] ||
@@ -393,7 +401,13 @@ class PatchPanel extends HTMLElement {
   change(t) {
     this.planning = false;
     this.notice = "";
+    if (t === "Setup") {
+      this.previous = this.tab;
+      this.sourceQuery = "";
+      this.sourcePage = 0;
+    }
     this.tab = t;
+    this.focusTitle = true;
     this.count = limit;
     this.query = "";
     this.main.scrollTop = 0;
@@ -1576,6 +1590,7 @@ class PatchPanel extends HTMLElement {
     };
     const buttons = [profile, el("small", "label", "Updates")];
     for (const [tab, [glyph, , short]] of Object.entries(pages)) {
+      if (tab === "Setup") continue;
       if (!hosts.length && !["Docker", "Home Assistant", "Inventory"].includes(tab)) continue;
       if (tab === (hosts.length ? "Security" : "Inventory"))
         buttons.push(el("small", "label", "Management"));
@@ -1601,12 +1616,15 @@ class PatchPanel extends HTMLElement {
       this.dialog.replaceChildren();
       this.draft = null;
       this.nav.replaceChildren();
+      this.live.textContent = "";
+      this.sourceQuery = "";
       this.main.replaceChildren(el("p", "", "Administrator access required."));
       return;
     }
     const a = this.bridge,
       states = this.h.states;
     const active = this.shadowRoot.activeElement;
+    const focusedNav = active?.closest("nav") && active.getAttribute("aria-label");
     if (["time", "date"].includes(active?.type) && this.open && !a?.pending) return;
     if (this.reviewingCore && !this.canRestartCore()) this.reviewingCore = false;
     const position = this.main.scrollTop;
@@ -1654,21 +1672,33 @@ class PatchPanel extends HTMLElement {
     theme.title = "Switch to " + mode.toLowerCase() + " mode";
     theme.setAttribute("aria-label", mode);
     const nativeView = view === "Home Assistant";
-    const subtitle = nativeView
-      ? "Apps, integrations and firmware"
-      : view === "Automatic Updates"
-        ? "Maintenance windows · Eastern time"
-        : view === "Inventory"
-          ? "Paired machines and Linux providers"
-          : view === "Security"
-            ? "Packages, dependencies and network checks"
-            : view === "Tools"
-              ? "Command-line tools"
-              : view === "Activity"
-                ? "Recent maintenance"
-                : view === "Docker"
-                  ? "Containers and image changes"
-                  : "Last checked " + fmt(a?.checked);
+    const setupView = view === "Setup";
+    if (!setupView && this.live.textContent) this.live.textContent = "";
+    const spanish = /^es(?:-|$)/i.test(this.h.language || "");
+    const tr = (en, es) => (spanish ? es : en);
+    const setupButton = btn(
+      setupView ? tr("Back", "Volver") : tr("Setup", "Configurar"),
+      () => this.change(setupView ? this.previous : "Setup"),
+      "setup-button",
+    );
+    setupButton.lang = spanish ? "es" : "en";
+    const subtitle = setupView
+      ? tr("Discovery and permissions", "Detección y permisos")
+      : nativeView
+        ? "Apps, integrations and firmware"
+        : view === "Automatic Updates"
+          ? "Maintenance windows · Eastern time"
+          : view === "Inventory"
+            ? "Paired machines and Linux providers"
+            : view === "Security"
+              ? "Packages, dependencies and network checks"
+              : view === "Tools"
+                ? "Command-line tools"
+                : view === "Activity"
+                  ? "Recent maintenance"
+                  : view === "Docker"
+                    ? "Containers and image changes"
+                    : "Last checked " + fmt(a?.checked);
     if (this.waiting) {
       const r = this.waiting;
       if (r.key === "plan" && a?.schedule?.plan?.v >= r.plan.v) {
@@ -1716,10 +1746,27 @@ class PatchPanel extends HTMLElement {
       el(
         "header",
         "",
-        el("div", "", el("h1", "", pages[view][1]), note(subtitle)),
-        actions(menu, theme, refresh),
+        el(
+          "div",
+          "",
+          el("h1", "", setupView ? tr("Setup", "Configuración") : pages[view][1]),
+          note(subtitle),
+        ),
+        actions(menu, setupButton, theme, refresh),
       ),
     );
+    if (nativeView && !hosts.length && !paired.length)
+      area.append(
+        el(
+          "div",
+          "hint",
+          body(
+            "Start with a read-only check",
+            "See discovered update sources and how to pair your first machine.",
+          ),
+          btn("Open setup", () => this.change("Setup")),
+        ),
+      );
     if (nativeView) {
       const missing = native.filter((id) => !["on", "off"].includes(states[id].state)).length;
       area.append(
@@ -1851,7 +1898,9 @@ class PatchPanel extends HTMLElement {
       status.setAttribute("role", "status");
       area.append(status);
     }
-    if (view === "Inventory") {
+    if (setupView) {
+      this.setupView(area, hosts, paired, native, tr, spanish);
+    } else if (view === "Inventory") {
       const setup = el("a", "setup", "Configure pairing");
       setup.href = this.demo
         ? "getting-started.html#pair-a-linux-machine"
@@ -2266,8 +2315,37 @@ class PatchPanel extends HTMLElement {
       maintenanceSummary(area, a.schedule);
       area.append(list);
     } else this.schedule(area, a, hosts);
+    const heading = area.querySelector("h1");
+    heading.tabIndex = -1;
+    if (setupView) heading.parentNode.lang = spanish ? "es" : "en";
+    const label = active?.getAttribute("aria-label");
+    const keep = active && this.main.contains(active) && !this.dialog.open;
     this.main.replaceChildren(area);
     this.main.scrollTop = position;
+    if (this.focusTitle) {
+      this.focusTitle = false;
+      heading.focus({ preventScroll: true });
+      return;
+    }
+    if (keep && active.type !== "search") {
+      const matches = [...area.querySelectorAll("button,a,input,select,summary")].filter(
+        (n) =>
+          n.tagName === active.tagName &&
+          n.type === active.type &&
+          !n.disabled &&
+          (label
+            ? n.getAttribute("aria-label") === label
+            : (active.matches("a,.setup-button") || active.closest(".onboarding")) &&
+              active.textContent &&
+              n.textContent === active.textContent),
+      );
+      (matches.length === 1 ? matches[0] : heading).focus({ preventScroll: true });
+    } else if (focusedNav)
+      (
+        [...this.nav.querySelectorAll("button")].find(
+          (n) => n.getAttribute("aria-label") === focusedNav,
+        ) || heading
+      ).focus({ preventScroll: true });
     if (active?.type === "search") {
       const field = area.querySelector("input[type=search]");
       field?.focus({ preventScroll: true });
@@ -2282,6 +2360,235 @@ class PatchPanel extends HTMLElement {
       "",
       Boolean(this.sending || this.waiting || this.bridge.pending),
     );
+  }
+  setupView(area, hosts, paired, native, t, spanish) {
+    const h = this.h,
+      states = h.states,
+      a = this.bridge,
+      at = now(),
+      online = h.connected !== false;
+    const root = el("div", "onboarding");
+    root.lang = spanish ? "es" : "en";
+    const configure = (name, anchor) =>
+      link(
+        name,
+        this.demo
+          ? "getting-started.html#" + anchor
+          : "/config/integrations/integration/patch_panel",
+      );
+    const good = (id) => ["on", "off"].includes(states[id]?.state);
+    const assigned = new Set([...(this.groups?.docker || []), ...(this.groups?.linux || [])]);
+    const missing = [...assigned].filter((id) => !good(id));
+    const received = paired.filter(
+      (d) =>
+        online &&
+        !d.stale &&
+        Number.isSafeInteger(d.reported) &&
+        d.reported <= at + 5 &&
+        at - d.reported < 900,
+    ).length;
+    const managed = hosts.filter((g) => g.id && g.policy === "apply");
+    const current =
+      online &&
+      a?.failed === false &&
+      Number.isSafeInteger(a.heartbeat) &&
+      a.heartbeat <= at + 5 &&
+      at - a.heartbeat < 380 &&
+      Number.isSafeInteger(a.checked) &&
+      a.checked <= at + 5 &&
+      Number.isSafeInteger(a.max_age) &&
+      a.max_age > 0 &&
+      at - a.checked < Math.min(a.max_age, 90000);
+    const protectedCount = current
+      ? managed.filter((g) => protectedTarget(a, String(g.id), at)).length
+      : 0;
+    const status = online
+      ? native.filter(good).length +
+        " / " +
+        native.length +
+        t(" update entities responding", " entidades de actualización disponibles")
+      : t("Disconnected · Showing cached data", "Sin conexión · Datos en caché");
+    root.append(
+      el(
+        "div",
+        "hero",
+        tile("home"),
+        el(
+          "div",
+          "",
+          el("h2", "", t("Read-only discovery", "Detección de solo lectura")),
+          note(status),
+          note(
+            t(
+              "Uses Home Assistant states. No network scan or changes.",
+              "Usa los estados de Home Assistant. No explora la red ni realiza cambios.",
+            ),
+          ),
+        ),
+      ),
+    );
+    const group = el("section", "setup-group");
+    const step = (glyph, title, detail, action) =>
+      group.append(row(tile(glyph), body(title, detail), action));
+    step(
+      "box",
+      t("Pair a Linux machine", "Vincular un equipo Linux"),
+      received +
+        " / " +
+        paired.length +
+        t(
+          " recent reports. In Configure, enter a machine name. Use the one-time code in the reporter, verify its fingerprint and start reporting.",
+          " informes recientes. En Configurar, introduce un nombre. Usa el código de un solo uso, verifica la huella e inicia el envío de informes.",
+        ),
+      configure(t("Pairing settings", "Vinculación"), "pair-a-linux-machine"),
+    );
+    step(
+      "docker",
+      t("Group update sources", "Agrupar fuentes"),
+      assigned.size +
+        t(" assigned · ", " asignadas · ") +
+        missing.length +
+        t(
+          " unavailable or missing. Choose Docker or Linux in Configure. Leave direct installs empty for review only.",
+          " no disponibles. Elige Docker o Linux en Configurar. Deja vacías las instalaciones directas para solo revisar.",
+        ),
+      configure(t("Provider settings", "Proveedores"), "docker-and-linux-providers"),
+    );
+    if (missing.length) group.append(el("div", "pad warn", missing.join(", ")));
+    root.append(el("h3", "", t("Connect inventory", "Conectar inventario")), group);
+    const permission =
+      this.controls === true
+        ? h.user.is_owner === true
+          ? t("Owner requests enabled", "Solicitudes del propietario activadas")
+          : t("Owner access required", "Se requiere acceso de propietario")
+        : t("Bridge controls off", "Controles del puente desactivados");
+    const access = el("section", "setup-group");
+    access.append(
+      row(
+        tile("power"),
+        body(
+          permission,
+          (this.groups?.installs.size || 0) +
+            t(
+              " direct install permissions. Pairing grants no control. Bridge controls also allow a confirmed Core restart.",
+              " permisos de instalación directa. Vincular no otorga control. El puente también permite reiniciar Core con confirmación.",
+            ),
+        ),
+      ),
+    );
+    const health = !hosts.length
+      ? t("No fleet bridge detected", "No se detectó un puente")
+      : !current
+        ? t("Bridge report unavailable or delayed", "Informe del puente no disponible o atrasado")
+        : !managed.length
+          ? t("No managed guests", "Sin equipos gestionados")
+          : protectedCount +
+            " / " +
+            managed.length +
+            t(" passed backup and health checks", " superaron los controles de copia y estado");
+    access.append(
+      row(
+        tile("shield"),
+        body(
+          health,
+          !hosts.length
+            ? t(
+                "Optional for Home Assistant updates and Linux inventory.",
+                "Opcional para las actualizaciones de Home Assistant y el inventario de Linux.",
+              )
+            : t(
+                "Guest installs require fresh recovery evidence. Every guest reboot needs confirmation.",
+                "Se requiere una copia reciente para instalar. Cada reinicio requiere confirmación.",
+              ),
+        ),
+        hosts.length ? btn(t("View machines", "Ver equipos"), () => this.change("Machines")) : null,
+      ),
+    );
+    root.append(el("h3", "", t("Permissions and recovery", "Permisos y recuperación")), access);
+    const label = t("Find a source", "Buscar una fuente");
+    const query = this.sourceQuery || "";
+    const search = input("search", label, query, (value) => {
+      this.sourceQuery = value;
+      this.sourcePage = 0;
+      this.draw();
+    });
+    const matches = native.filter((id) =>
+      [id, states[id].attributes.friendly_name, h.entities?.[id]?.platform]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+    );
+    const perPage = 8;
+    const page = (this.sourcePage = Math.min(
+      this.sourcePage || 0,
+      Math.max(0, Math.ceil(matches.length / perPage) - 1),
+    ));
+    const list = el("section", "sources");
+    const tally = t("Sources", "Fuentes") + " · " + matches.length;
+    const announcement = [status, tally, health].join(". ");
+    this.live.lang = root.lang;
+    if (this.live.textContent !== announcement) this.live.textContent = announcement;
+    root.append(el("h3", "", tally), search, list);
+    if (!matches.length)
+      list.append(
+        el(
+          "div",
+          "pad",
+          native.length
+            ? t("No matching sources", "Sin coincidencias")
+            : t(
+                "No update entities found. Connect a provider in Home Assistant.",
+                "Sin entidades de actualización. Conecta un proveedor en Home Assistant.",
+              ),
+        ),
+      );
+    for (const id of matches.slice(page * perPage, (page + 1) * perPage)) {
+      const kind = this.group(id);
+      list.append(
+        row(
+          body(
+            states[id].attributes.friendly_name || id,
+            id + " · " + (h.entities?.[id]?.platform || "Home Assistant"),
+          ),
+          el(
+            "span",
+            good(id) ? "" : "warn",
+            !good(id)
+              ? t("Unavailable", "No disponible")
+              : kind === "docker"
+                ? "Docker"
+                : kind === "linux"
+                  ? "Linux"
+                  : t("Ungrouped", "Sin grupo"),
+          ),
+        ),
+      );
+    }
+    if (matches.length > perPage)
+      root.append(
+        actions(
+          btn(
+            t("Previous", "Anterior"),
+            () => {
+              this.sourcePage--;
+              this.draw();
+            },
+            "",
+            page === 0,
+          ),
+          note(page + 1 + " / " + Math.ceil(matches.length / perPage)),
+          btn(
+            t("Next", "Siguiente"),
+            () => {
+              this.sourcePage++;
+              this.draw();
+            },
+            "",
+            (page + 1) * perPage >= matches.length,
+          ),
+        ),
+      );
+    area.append(root);
   }
   schedule(area, a, hosts) {
     const states = this.h.states,
