@@ -36,4 +36,6 @@ Next steps include testing with screen-reader users, translating remaining tabs 
 
 The first 1.0 beta adds [release evidence](docs/release-readiness.md), a repeatable seven-boot recovery drill on two Core versions, a rendering benchmark and stronger session checks. A separate AI reviewer assessed public authorization logic. The release includes checksums and build attestations.
 
+The second 1.0 beta keeps searches focused during refresh, identifies update targets to screen readers and restores keyboard focus after cancellation. An automated Orca and Firefox check covered these actions with simulated providers.
+
 Before stable promotion, complete human review of the authorization boundary, exercise assistive technology with users and confirm the scope of any integration claims about external executors. Default catalog inclusion is tracked separately.
