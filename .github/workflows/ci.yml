@@ -86,6 +86,7 @@ jobs:
           node-version: "24"
       - run: npm ci --ignore-scripts
       - run: node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/policy.test.js
+      - run: node --test tests/workspace.test.js
       - name: Check generated maintenance scenarios
         run: npm run test:generated
       - name: Check browser startup before installing extra system libraries

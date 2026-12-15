@@ -5,7 +5,7 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 python="$root/${HA_ENV:-.current}/bin/python"
 baseline=343b4ed527e6633710432159e07109c07fcdf3f8 # v0.2.0b1
-previous=b7378588108621425c33e0bf4966bfc1f701d56a # v1.0.0b2
+previous=b0a7bdbde13f708b3e961d949e35eb95c53af9ef # v1.0.0b3
 git cat-file -e "$baseline^{commit}" || {
   echo "Fetch the 0.2 beta history before running installed tests." >&2
   exit 1
@@ -28,14 +28,14 @@ unzip -q "$archive" -d clean
 "$python" -I -B "$root/tests/installed.py" baseline 0.2.0b1
 unzip -qo "$archive" -d upgrade
 "$python" -I -B "$root/tests/installed.py" upgrade "$version"
-"$python" -I -B "$root/tests/installed.py" baseline 1.0.0b2 opted-in
+"$python" -I -B "$root/tests/installed.py" baseline 1.0.0b3 opted-in
 unzip -qo "$archive" -d opted-in
 "$python" -I -B "$root/tests/installed.py" retain "$version" opted-in
 
 # Roll back only the component in the disposable installation. Keep its config and pairing.
 mv opted-in/custom_components/patch_panel opted-in/candidate
 git -C "$root" archive "$previous" -- custom_components/patch_panel | tar -x -C opted-in
-"$python" -I -B "$root/tests/installed.py" rollback 1.0.0b2 opted-in
+"$python" -I -B "$root/tests/installed.py" rollback 1.0.0b3 opted-in
 mv opted-in/custom_components/patch_panel opted-in/restored
 unzip -q "$archive" -d opted-in
 "$python" -I -B "$root/tests/installed.py" recover "$version" opted-in

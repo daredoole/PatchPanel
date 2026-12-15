@@ -105,6 +105,14 @@ async def verify_panel(hass, path, version, url):
             await response.read()
             == (path / "custom_components/patch_panel/frontend/panel.js").read_bytes()
         )
+        workspace = path / "custom_components/patch_panel/frontend/workspace.js"
+        if workspace.exists():
+            async with client.get(
+                url + "/patch_panel_static/workspace.js?v=" + version,
+                allow_redirects=False,
+            ) as asset:
+                assert asset.status == 200
+                assert await asset.read() == workspace.read_bytes()
 
 
 async def check(phase, version, mode=None):

@@ -17,6 +17,8 @@ GUIDES = {
     "troubleshooting": "Troubleshooting",
 }
 IMAGES = (
+    "updates",
+    "backups-phone",
     "inventory",
     "first-run",
     "setup",
@@ -120,7 +122,7 @@ def offline_guide() -> str:
 
 def build() -> None:
     (OUT / "images").mkdir(parents=True, exist_ok=True)
-    for asset in ("panel.js", "panel.css", "policy.js", "update.svg", "waves.svg"):
+    for asset in ("panel.js", "panel.css", "policy.js", "workspace.js", "update.svg", "waves.svg"):
         copyfile(COMPONENT / "frontend" / asset, OUT / asset)
     copyfile(COMPONENT / "brand/icon.png", OUT / "icon.png")
     for asset in ("index.html", "demo.js", "demo.css"):

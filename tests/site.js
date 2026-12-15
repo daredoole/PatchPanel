@@ -60,7 +60,17 @@ try {
         ) + "px";
     });
   }
-  const click = (name) => page.getByRole("button", { name, exact: true }).first().click();
+  const click = async (name) => {
+    const button = page.getByRole("button", { name, exact: true }).first();
+    if (
+      ["Automatic Updates", "Security", "Tools", "Docker", "Inventory", "Home Assistant"].includes(
+        name,
+      ) &&
+      !(await button.count())
+    )
+      await page.getByRole("button", { name: "More", exact: true }).click();
+    await button.click();
+  };
   // Reproduce first launch using only the same demo's native update entities.
   await panel.evaluate((p) => {
     p.panel = { config: { controls: false } };
@@ -80,6 +90,35 @@ try {
   await shot("first-run");
   await click("Dark");
   await page.setViewportSize({ width: 1050, height: 1100 });
+  await page.reload();
+  await click("Updates");
+  await size(1050);
+  await shot("updates");
+  await panel.evaluate((p) => {
+    p.hass = {
+      ...p.h,
+      states: {
+        ...p.h.states,
+        "sensor.homelab_backup_progress": {
+          state: "running",
+          attributes: {
+            v: 1,
+            store: "Backup drive",
+            free: 1740 * 2 ** 30,
+            total: 3600 * 2 ** 30,
+            checked: Math.floor(Date.now() / 1000),
+            jobs: [
+              { id: 21, phase: "finished" },
+              { id: 33, phase: "copying", percent: 62 },
+            ],
+          },
+        },
+      },
+    };
+  });
+  await click("View queue");
+  await size(390);
+  await shot("backups-phone");
   await page.reload();
   await click("Setup");
   await page
@@ -232,7 +271,7 @@ try {
   await offline.context().setOffline(true);
   await offline.goto(new URL("../_site/PatchPanel-guide.html", import.meta.url).href);
   assert.equal(await offline.locator("article").count(), 3);
-  assert.equal(await offline.locator("main img").count(), 11);
+  assert.equal(await offline.locator("main img").count(), 13);
   await offline.locator("main img").evaluateAll(async (images) => {
     for (const img of images) {
       if (!img.src.startsWith("data:image/png;base64,"))
