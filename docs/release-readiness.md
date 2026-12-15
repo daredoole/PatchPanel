@@ -1,6 +1,6 @@
 # Patch Panel 1.0 beta evidence
 
-The 1.0.0b4 candidate adds a read-only backup queue. Default catalog inclusion and a stable release are separate decisions. See [installation](getting-started.md), [security boundaries](../SECURITY.md) and [release verification](../RELEASING.md).
+Version 1.0.0b4 adds a read-only backup queue. Default catalog inclusion and a stable release are separate decisions. See [installation](getting-started.md), [security boundaries](../SECURITY.md) and [release verification](../RELEASING.md).
 
 ## What the package tests cover
 
