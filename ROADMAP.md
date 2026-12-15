@@ -22,7 +22,9 @@ Next steps include shared profiles, bridge-enforced service rules and applicatio
 
 ## 0.8 · Automation
 
-Preview schedules in local time, test daylight saving changes and support blackout periods. Add opt-in summaries and failure notifications. Keep a separate owner confirmation for every guest restart.
+The first beta adds browser-local previews, two inclusive blackout periods and opt-in Home Assistant notifications for compatible bridges. Every guest restart requires separate owner confirmation. See the [maintenance guide](docs/maintenance.md).
+
+Next steps include additional scheduling time zones, a longer calendar and clearer explanations for skipped targets.
 
 ## 0.9 · Setup and accessibility
 
