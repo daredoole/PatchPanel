@@ -34,4 +34,6 @@ Next steps include testing with screen-reader users, translating remaining tabs 
 
 ## 1.0 · Release criteria
 
-Require repeatable installation, upgrade and removal tests on supported Home Assistant versions. Document the tested platform matrix. Run failure and recovery drills, review the authorization boundary independently, publish performance measurements and verify release provenance.
+The first 1.0 beta adds [release evidence](docs/release-readiness.md), a repeatable seven-boot recovery drill on two Core versions, a rendering benchmark and stronger session checks. A separate AI reviewer assessed public authorization logic. The release includes checksums and build attestations.
+
+Before stable promotion, complete human review of the authorization boundary, exercise assistive technology with users and confirm the scope of any integration claims about external executors. Default catalog inclusion is tracked separately.
