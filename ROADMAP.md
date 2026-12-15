@@ -28,7 +28,9 @@ Next steps include additional scheduling time zones, a longer calendar and clear
 
 ## 0.9 · Setup and accessibility
 
-Guide users through pairing, permissions, backup readiness and a read-only first scan. Test mobile layouts, keyboard navigation, screen readers, reduced motion and localization.
+The first beta adds [guided setup](docs/getting-started.md#check-your-setup) with local discovery, pairing guidance, permission counts and backup readiness. Tests cover keyboard navigation, mobile layouts, the browser accessibility tree and reduced motion. Setup and configuration forms support Spanish and English.
+
+Next steps include testing with screen-reader users, translating remaining tabs and extending keyboard coverage across maintenance dialogs.
 
 ## 1.0 · Release criteria
 
