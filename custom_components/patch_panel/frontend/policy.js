@@ -233,3 +233,68 @@ export function installParams(offer) {
   if (offer.backup) params.backup = true;
   return params;
 }
+
+// Metadata may constrain the selection. It can never add an install target.
+export function orderRollout(members, selected, canary) {
+  const group = new Map(members.map((g) => [g.ref, g]));
+  const scope = new Set(selected);
+  if (
+    !scope.size ||
+    members.length > 256 ||
+    group.size !== members.length ||
+    new Set(members.map((g) => g.id)).size !== members.length
+  )
+    throw Error("Select machines with unique identities in a fleet of at most 256 guests.");
+  for (const ref of scope) {
+    const g = group.get(ref);
+    if (!g)
+      throw Error("A selected machine or dependency has changed. Check the service settings.");
+    for (const parent of g.needs) scope.add(parent);
+  }
+  const remaining = new Set(scope),
+    ordered = [];
+  while (remaining.size) {
+    const next = Array.from(remaining, (ref) => group.get(ref))
+      .filter((g) => g.needs.every((ref) => !remaining.has(ref)))
+      .sort(
+        (a, b) =>
+          Number(selected.has(a.ref)) - Number(selected.has(b.ref)) ||
+          Number(b.ref === canary) - Number(a.ref === canary) ||
+          a.rank - b.rank ||
+          a.id - b.id,
+      )[0];
+    if (!next) throw Error("Dependency cycle. Edit the service settings to remove the loop.");
+    ordered.push(next);
+    remaining.delete(next.ref);
+  }
+  if (canary && ordered.find((g) => selected.has(g.ref)).ref !== canary)
+    throw Error("Choose a canary that does not depend on another selected guest.");
+  const affected = new Set(selected);
+  for (let previous = -1; previous !== affected.size; ) {
+    previous = affected.size;
+    for (const g of members) if (g.needs.some((ref) => affected.has(ref))) affected.add(g.ref);
+  }
+  return {
+    targets: ordered.filter((g) => selected.has(g.ref)),
+    prerequisites: ordered.filter((g) => !selected.has(g.ref)),
+    downstream: members.filter((g) => affected.has(g.ref) && !selected.has(g.ref)),
+  };
+}
+
+export function rolloutBlock(h, enabled, g, now, phase) {
+  const key = String(g.id);
+  if (g.status !== "running") return "Offline";
+  if (g.policy !== "apply") return "Read only";
+  if (g.reboot !== false) return g.reboot === true ? "Restart needed" : "Check restart status";
+  if (!protectedTarget(report(h.states), key, now)) return "Backup or health check required";
+  if (phase === "dependency") return "";
+  if (phase === "verified") return g.count === 0 ? "" : "Update remains unverified";
+  if (!Number.isSafeInteger(g.count) || g.count < 1) return "No eligible packages";
+  if (
+    !permitted(h, enabled, key, now) ||
+    !usable(h.states[PREFIX + "confirm"]) ||
+    !usable(h.states[PREFIX + "cancel"])
+  )
+    return "Owner access and current bridge approval required";
+  return "";
+}

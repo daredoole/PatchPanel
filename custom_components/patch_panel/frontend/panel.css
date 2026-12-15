@@ -914,3 +914,53 @@ details[open] + .quick {
     padding-inline: 9px;
   }
 }
+.fleet-tools, .fleet-fields {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.fleet-tools select, .fleet-fields label {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.fleet-fields label {
+  align-items: stretch;
+  flex-direction: column;
+  font-size: 14px;
+  color: var(--dim);
+}
+.fleet-fields input, .fleet-fields select {
+  color: var(--ink);
+  min-width: 0;
+}
+.fleet-options {
+  display: grid;
+  max-height: 30vh;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+.fleet-options label, .fleet-list label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 12px;
+  cursor: pointer;
+}
+.fleet-options label {
+  padding-block: 7px;
+  border-bottom: 1px solid var(--line);
+}
+.fleet-list input, .fleet-options input {
+  flex: none;
+}
+.fleet-list .row {
+  align-items: center;
+}
+.fleet-list .row > label {
+  flex: 1;
+}
+.fleet-list .row > small {
+  max-width: 48%;
+  text-align: end;
+}

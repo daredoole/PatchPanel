@@ -72,3 +72,15 @@ Supply an optional `advisories` object on each `sensor.homelab_packages_<id>` wi
 Use Unix seconds for the vendor feed timestamp. Total counts distinct CVE and package pairs. Include the first eight or all if fewer, ordered by critical, high, medium, unknown, low and negligible. A finding contains the CVE ID, package, installed version, vendor fixed version and priority. No URL, HTML or command fields are accepted by the paired reporter sensor.
 
 The standalone reporter supports local OVAL matching for selected Debian and Ubuntu releases. See the [guide](docs/maintenance.md) for the exact supported subset. The matcher evaluates a limited set of package version tests. Never treat an empty match set as permission to install.
+
+## Manual fleet rollouts in 0.7
+
+The planner reuses numeric guest requests, confirm and cancel. There is no bulk service or new execution endpoint. Every request still requires bridge-side authorization and the 0.5 recovery contract. The planner considers running guests with apply policy, positive integer package counts, explicit reboot flags and valid protection evidence. Selected guests must have usable owner controls. Prerequisites must be running, protected and free of pending restarts. Missing or ambiguous identities and dependency cycles stop the plan.
+
+For each confirmed job, publish busy with active set to the numeric guest ID as a string. The panel must observe that state before the bridge returns to idle. After verifying the guest, publish a newer inventory with no eligible packages or restart flag on that guest. Set the newest history item to the following shape using actual Unix seconds.
+
+```json
+{"job":"Update 21","trigger":"owner","started":1797228000,"time":1797228042,"code":"OK","status":"Verified"}
+```
+
+Use OK only after your own post-install checks succeed. The panel verifies the target identity and remaining plan before selecting another guest. Scheduled jobs cannot substitute for an owner result. Per-browser settings constrain the manual plan only. Independently enforce mandatory dependencies, concurrency and window restrictions at the bridge.

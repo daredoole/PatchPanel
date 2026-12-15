@@ -70,6 +70,22 @@ Open **Security** to review affected machines, held security candidates and any 
 
 With bridge controls enabled, the signed-in owner can open **Home Assistant** → **Restart Core**. Wait for installs to finish and plan for automations to pause. The confirmation expires after one minute. After confirming, let Home Assistant reconnect and refresh the browser. This action only restarts Core.
 
+## Plan a fleet rollout
+
+Open **Machines → Fleet rollout**. You can plan while installs are blocked. The bridge must support backup checks, guest health and owner-attributed job history before you start. This workflow covers guest package updates and any tools included in the bridge’s existing install action. A rollout never starts a stopped machine.
+
+![Rollout planner showing guest selection, a restart blocker and the canary](images/rollout.png)
+
+1. Use **Edit** beside each guest to name a service group, set its impact and mark the machines it depends on. For example, if Photos needs a database, edit Photos and check the database under **Depends on**. The planner checks that prerequisite even when you leave it out of the update selection.
+2. Filter by service or select guests individually. **Select updates** adds visible, running, managed machines with reported package updates. Changing the filter preserves prior selections. Check the complete **Update order** or use **Clear** to start over.
+3. Select a canary, the machine to try first. Automatic order puts dependencies first, then prefers lower impact and lower guest IDs. If both Photos and its database are selected, the database must go first. The planner never adds dependencies to your install list. Missing prerequisites and cycles block the rollout.
+4. Review affected services and resolve any backup, health or restart blockers. Choose **Review rollout → Review canary**. This only selects the first guest. Read its confirmation, then press **Install now** to authorize that one guest.
+5. Keep the panel open. The bridge must report that the selected job ran, completed successfully and passed a fresh inventory check. Confirm the application works before authorizing the next guest. Each guest gets its own confirmation. A reboot requires a separate manual restart.
+
+**Stop queue** prevents further selections. A job already running can finish. A failed or unverified result, missing connection, changed target, new restart requirement or remaining eligible packages stops progress. Check **Activity** and refresh before planning again. If a selection remains pending, cancel it or let it expire. Reloading the page never resumes a queue.
+
+Service names, impact and dependency choices are saved under the current account in this browser’s site storage. Use a trusted browser. Check the settings when switching devices. They are planning preferences for this manual workflow. Existing individual updates and automatic windows use the bridge’s own policy. The planner supports up to 256 guests. It cannot discover application dependencies or verify end-to-end application behavior for you.
+
 ## Restart all guests that need it
 
 On **Machines**, choose **Restart All** to preview the eligible running guests and any exclusions. Select **Review first**, check the guest name and ID, then choose **Restart now**. Each guest gets its own confirmation. Keep the panel open while the bridge checks health and refreshes the inventory. Only a verified restart with a cleared restart flag advances to the next guest.

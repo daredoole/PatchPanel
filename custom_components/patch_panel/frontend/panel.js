@@ -7,14 +7,17 @@ import {
   capabilities,
   isHost,
   permitted,
+  orderRollout,
+  rolloutBlock,
   protectedTarget,
   report,
   ready,
   validPlan,
   dispatch,
   intervals,
-} from "./policy.js?v=0.6.0b1";
+} from "./policy.js?v=0.7.0b1";
 
+const impacts = ["Low impact", "Standard", "Critical"];
 const now = () => Date.now() / 1000;
 const text = (v) => (["string", "number"].includes(typeof v) ? String(v).slice(0, 512) : "—");
 function el(tag, cls = "", ...nodes) {
@@ -164,7 +167,7 @@ class PatchPanel extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const css = el("link");
     css.rel = "stylesheet";
-    css.href = new URL("./panel.css?v=0.6.0b1", import.meta.url).href;
+    css.href = new URL("./panel.css?v=0.7.0b1", import.meta.url).href;
     this.main = el("main");
     this.dialog = el("dialog");
     this.nav = el("nav");
@@ -270,6 +273,7 @@ class PatchPanel extends HTMLElement {
     return !this.sending && ready(this.h, this.enabled, now());
   }
   change(t) {
+    this.planning = false;
     this.notice = "";
     this.tab = t;
     this.count = limit;
@@ -296,6 +300,389 @@ class PatchPanel extends HTMLElement {
     );
     this.dialog.setAttribute("aria-label", title);
     this.dialog.showModal();
+  }
+  fleetMembers() {
+    const key = "patch-panel-fleet-v1-" + (this.demo ? "demo" : this.h.user.id);
+    if (this.fleetKey !== key) {
+      this.fleetKey = key;
+      this.fleetSelection = new Set();
+      this.canary = "";
+      this.fleetFilter = "";
+      this.profiles = new Map();
+      this.fleetNotice = "";
+      try {
+        const saved = JSON.parse(localStorage.getItem(key) || "[]");
+        if (!Array.isArray(saved) || saved.length > 256) throw Error();
+        for (const entry of saved) {
+          if (
+            typeof entry.ref !== "string" ||
+            typeof entry.service !== "string" ||
+            !entry.service.trim() ||
+            entry.service.length > 48 ||
+            ![0, 1, 2].includes(entry.rank) ||
+            !Array.isArray(entry.needs) ||
+            entry.needs.length > 256 ||
+            !entry.needs.every((k) => typeof k === "string")
+          )
+            throw Error();
+          this.profiles.set(entry.ref, entry);
+        }
+      } catch {
+        this.fleetNotice = "Could not read saved services. Check the dependencies in this browser.";
+      }
+    }
+    return array(this.bridge?.hosts)
+      .filter((g) => isHost(g) && g.id > 0)
+      .map((g) => {
+        const ref = JSON.stringify([g.id, g.name, g.kind || ""]);
+        const saved = this.profiles.get(ref);
+        return {
+          ...g,
+          ref,
+          service:
+            saved?.service ||
+            (g.kind === "lxc" ? "Containers" : g.kind === "qemu" ? "Virtual machines" : "Guests"),
+          rank: saved?.rank ?? 1,
+          needs: saved?.needs || [],
+        };
+      });
+  }
+  editService(g, members) {
+    const label = input("text", "Service group", g.service, () => {});
+    label.maxLength = 48;
+    const impact = el("select");
+    impact.setAttribute("aria-label", "Service impact");
+    for (const name of impacts) impact.append(el("option", "", name));
+    impact.selectedIndex = g.rank;
+    const needs = new Set(g.needs);
+    const options = el("div", "fleet-options");
+    for (const other of members.filter((item) => item.id !== g.id)) {
+      options.append(
+        el(
+          "label",
+          "",
+          input("checkbox", "Requires " + other.name, needs.has(other.ref), (checked) => {
+            if (checked) needs.add(other.ref);
+            else needs.delete(other.ref);
+          }),
+          other.name + " · " + other.id,
+        ),
+      );
+    }
+    for (const ref of g.needs.filter((k) => !members.some((x) => x.ref === k))) {
+      options.append(
+        el(
+          "label",
+          "warn",
+          input("checkbox", "Missing dependency", true, (on) =>
+            on ? needs.add(ref) : needs.delete(ref),
+          ),
+          "Missing dependency · Uncheck to remove",
+        ),
+      );
+    }
+    const save = btn(
+      "Save service",
+      () => {
+        if (!label.value.trim()) {
+          label.focus();
+          return;
+        }
+        const entry = {
+          ref: g.ref,
+          service: label.value.trim(),
+          rank: impact.selectedIndex,
+          needs: [...needs],
+        };
+        this.profiles.set(g.ref, entry);
+        this.fleetFilter = "";
+        try {
+          localStorage.setItem(this.fleetKey, JSON.stringify([...this.profiles.values()]));
+          this.fleetNotice = "Service saved in this browser.";
+        } catch {
+          this.fleetNotice = "Storage unavailable. Changes last only while this panel is open.";
+        }
+        this.dialog.close();
+      },
+      "primary",
+    );
+    this.dialog.replaceChildren(
+      el("h2", "", g.name + " · " + g.id),
+      el(
+        "div",
+        "fleet-fields",
+        el("label", "", "Service group", label),
+        el("label", "", "Impact", impact),
+      ),
+      el("h3", "", "Depends on"),
+      options,
+      note("Dependencies are checked before this guest. Names and rules stay in this browser."),
+      actions(
+        btn("Cancel", () => this.dialog.close()),
+        save,
+      ),
+    );
+    this.dialog.setAttribute("aria-label", "Edit service");
+    this.dialog.showModal();
+  }
+  planFleet(completed = 0) {
+    const { targets, prerequisites, downstream } = orderRollout(
+      this.fleetMembers(),
+      this.fleetSelection,
+      this.canary,
+    );
+    const list = targets.map((g, i) => ({
+      ...g,
+      block: rolloutBlock(this.h, this.enabled, g, now(), i < completed ? "verified" : "target"),
+    }));
+    const required = prerequisites.map((g) => ({
+      ...g,
+      block: rolloutBlock(this.h, this.enabled, g, now(), "dependency"),
+    }));
+    const stamp = JSON.stringify(
+      [list, required, downstream].map((set) =>
+        set.map((g) => [g.ref, g.service, g.rank, g.needs]),
+      ),
+    );
+    return {
+      list,
+      required,
+      downstream,
+      stamp,
+      blocked: [...list, ...required].some((g) => g.block),
+    };
+  }
+  validFleet(q, completed = q.index) {
+    try {
+      const plan = this.planFleet(completed);
+      return (
+        !document.hidden &&
+        !plan.blocked &&
+        plan.stamp === q.stamp &&
+        plan.list.slice(completed).every((g, i) => g.count === q.list[i + completed].count)
+      );
+    } catch {
+      return false;
+    }
+  }
+  previewFleet(plan, checked) {
+    const { list, stamp, required, downstream } = plan;
+    this.show(
+      "Review rollout",
+      [
+        "Confirm each install separately. After the canary, check the service before approving the next guest.",
+        ...list.map(
+          (g, i) =>
+            (i ? "Step " + (i + 1) : "Canary") +
+            " · " +
+            g.name +
+            " · " +
+            g.id +
+            " · " +
+            g.service +
+            " · " +
+            g.count +
+            " packages",
+        ),
+        ...required.map((g) => "Dependency only · " + g.name),
+        ...downstream.map((g) => "May be interrupted · " + g.name + " · " + g.service),
+        "A failure, changed report or pending restart stops the rollout. No automatic reboots.",
+      ],
+      "Review canary",
+      () => {
+        const q = { fleet: true, list, index: 0, stamp };
+        if (
+          this.batch ||
+          this.sending ||
+          this.waiting ||
+          this.bridge?.pending ||
+          this.bridge?.checked !== checked ||
+          !this.validFleet(q)
+        ) {
+          this.batchMessage = "Fleet changed. Review the rollout again.";
+          this.draw();
+          return;
+        }
+        this.batchMessage = "";
+        this.batch = q;
+        this.selectStep();
+      },
+    );
+  }
+  fleetView(area, a) {
+    const members = this.fleetMembers();
+    const selected = this.fleetSelection,
+      locked = !!(this.batch || this.waiting || this.sending || a.pending || a.busy);
+    area.append(
+      btn("‹ Machines", () => this.change("Machines"), "link"),
+      el(
+        "div",
+        "hero",
+        tile("server"),
+        body(
+          "Fleet rollout",
+          "Check one canary, then confirm each guest in order. No automatic restarts.",
+        ),
+      ),
+    );
+    if (this.fleetNotice) area.append(note(this.fleetNotice));
+    const filter = el("select");
+    filter.setAttribute("aria-label", "Filter by service");
+    const groups = [...new Set(members.map((g) => g.service))].sort();
+    if (!groups.includes(this.fleetFilter)) this.fleetFilter = "";
+    for (const name of ["", ...groups]) {
+      const option = el("option", "", name || "All services");
+      option.value = name;
+      filter.append(option);
+    }
+    filter.value = this.fleetFilter;
+    filter.onchange = () => {
+      this.fleetFilter = filter.value;
+      this.draw();
+    };
+    const visible = members.filter((g) => !this.fleetFilter || g.service === this.fleetFilter);
+    const choices = visible.filter(
+      (g) => g.policy === "apply" && g.status === "running" && g.count > 0,
+    );
+    area.append(
+      el(
+        "div",
+        "fleet-tools",
+        filter,
+        btn(
+          "Select updates",
+          () => {
+            for (const g of choices) selected.add(g.ref);
+            this.draw();
+          },
+          "",
+          locked || !choices.length,
+        ),
+        btn(
+          "Clear",
+          () => {
+            selected.clear();
+            this.canary = "";
+            this.draw();
+          },
+          "link",
+          locked || !selected.size,
+        ),
+      ),
+    );
+    const list = el("section", "fleet-list");
+    for (const g of visible) {
+      const block = rolloutBlock(this.h, this.enabled, g, now(), "target");
+      const box = input("checkbox", "Include " + g.name, selected.has(g.ref), (on) => {
+        if (on) selected.add(g.ref);
+        else selected.delete(g.ref);
+        this.draw();
+      });
+      box.disabled = locked || g.policy !== "apply" || g.status !== "running";
+      const info = [g.service, impacts[g.rank]];
+      if (Number.isSafeInteger(g.count))
+        info.push(g.count + (g.count === 1 ? " package" : " packages"));
+      if (g.needs.length)
+        info.push(
+          "Requires " +
+            g.needs
+              .map((k) => members.find((m) => m.ref === k)?.name || "missing guest")
+              .join(", "),
+        );
+      const copy = body(g.name + " · " + g.id, info.join(" · "));
+      if (block && !this.batch) copy.append(el("small", g.count > 0 ? "warn" : "", block));
+      const edit = btn("Edit", () => this.editService(g, members), "", locked);
+      edit.setAttribute("aria-label", "Edit service for " + g.name);
+      list.append(row(el("label", "", box, copy), edit));
+    }
+    area.append(
+      list,
+      el("h3", "", "Update order · " + selected.size + " selected across all services"),
+    );
+    if (!selected.size) {
+      area.append(
+        note(
+          "Select guests to preview the order. Dependencies go first, followed by lower-impact guests. Only checked guests can be updated.",
+        ),
+      );
+      return;
+    }
+    if (!selected.has(this.canary)) this.canary = "";
+    if (selected.size > 1) {
+      const first = el("select");
+      first.setAttribute("aria-label", "Canary guest");
+      const auto = el("option", "", "Automatic order");
+      auto.value = "";
+      first.append(auto);
+      for (const g of members.filter((g) => selected.has(g.ref))) {
+        const option = el("option", "", g.name + " · " + g.id);
+        option.value = g.ref;
+        first.append(option);
+      }
+      first.value = this.canary;
+      first.disabled = locked;
+      first.onchange = () => {
+        this.canary = first.value;
+        this.draw();
+      };
+      area.append(el("label", "fleet-tools", "Canary", first));
+    }
+    let plan;
+    try {
+      plan = this.planFleet(this.batch?.fleet ? this.batch.index : 0);
+    } catch (error) {
+      area.append(el("p", "warn", error.message));
+      return;
+    }
+    const order = el("section", "fleet-list");
+    plan.list.forEach((g, i) =>
+      order.append(
+        row(
+          body(
+            (i ? "Step " + (i + 1) : "Canary") + " · " + g.name,
+            g.service + " · " + impacts[g.rank],
+          ),
+          el(
+            "small",
+            g.block && !this.batch ? "warn" : "",
+            this.batch?.fleet
+              ? i < this.batch.index
+                ? "Verified"
+                : i === this.batch.index
+                  ? "Current"
+                  : "Waiting"
+              : g.block || "Ready",
+          ),
+        ),
+      ),
+    );
+    for (const g of plan.required)
+      order.append(row(body("Dependency only · " + g.name, g.block || "Health checks passed")));
+    for (const g of plan.downstream)
+      order.append(row(body("May be interrupted · " + g.name, g.service)));
+    area.append(order);
+    if (this.batch) return;
+    area.append(
+      actions(
+        btn(
+          "Review rollout",
+          () => this.previewFleet(plan, a.checked),
+          "primary",
+          locked || plan.blocked,
+        ),
+      ),
+    );
+    area.append(
+      note(
+        plan.blocked
+          ? "Resolve every blocker before starting. No guest will be skipped."
+          : "Only eligible packages and tools are included. Services can restart during an install.",
+      ),
+    );
+  }
+  stepAllowed(q, g) {
+    if (q.fleet) return this.validFleet(q);
+    return this.restartList().some((v) => v.id === g.id && v.kind === g.kind && v.name === g.name);
   }
   restartList() {
     const a = this.bridge,
@@ -331,42 +718,45 @@ class PatchPanel extends HTMLElement {
     }
     this.batchMessage = "";
     this.batch = { list, index: 0 };
-    this.selectRestart();
+    this.selectStep();
   }
-  selectRestart() {
+  selectStep() {
     const q = this.batch,
       a = this.bridge,
       g = q.list[q.index];
-    if (
-      !this.restartList().some((v) => v.id === g.id && v.kind === g.kind && v.name === g.name) ||
-      a.pending ||
-      this.waiting ||
-      this.sending ||
-      document.hidden
-    ) {
-      this.endRestarts();
+    if (!this.stepAllowed(q, g) || a.pending || this.waiting || this.sending || document.hidden) {
+      this.endQueue();
       return;
     }
-    q.key = "restart_" + g.id;
+    q.key = (q.fleet ? "" : "restart_") + g.id;
     q.checked = a.checked;
     q.previous = a.history?.[0]?.time || 0;
     q.phase = "select";
     this.send({ key: q.key });
   }
-  endRestarts(done = false) {
+  endQueue(done = false) {
+    const fleet = this.batch?.fleet;
     this.batch = null;
-    this.batchMessage = done
-      ? "All queued restarts verified."
-      : "Restart queue stopped. Review the latest report and Activity.";
+    if (fleet && done) {
+      this.fleetSelection.clear();
+      this.canary = "";
+    }
+    this.batchMessage = fleet
+      ? done
+        ? "All rollout installs verified."
+        : "Rollout stopped. Check the latest report and Activity before retrying."
+      : done
+        ? "All queued restarts verified."
+        : "Restart queue stopped. Review the latest report and Activity.";
     if (this.dialog.open) this.dialog.close();
   }
-  validRestart() {
+  validStep() {
     const q = this.batch,
       a = this.bridge,
       g = q.list[q.index],
       now = Date.now() / 1000;
     return (
-      this.restartList().some((v) => v.id === g.id && v.kind === g.kind && v.name === g.name) &&
+      this.stepAllowed(q, g) &&
       a.checked === q.checked &&
       a.pending === q.key &&
       Number.isFinite(a.expires) &&
@@ -375,28 +765,29 @@ class PatchPanel extends HTMLElement {
       a.expires === q.expires
     );
   }
-  trackRestarts() {
+  trackQueue() {
     const q = this.batch,
       a = this.bridge;
     if (!q) return;
     if (
       !(this.enabled && this.h.user?.is_owner === true) ||
       this.h.connected === false ||
+      (q.fleet && (document.hidden || !Number.isSafeInteger(a?.heartbeat))) ||
       !a ||
       a.failed ||
       a.heartbeat < Date.now() / 1000 - 380
     )
-      return this.endRestarts();
+      return this.endQueue();
     if (this.sending || this.waiting) return;
     if (q.phase === "select") {
       q.expires = a.expires;
       q.phase = "review";
-      if (!this.validRestart()) return this.endRestarts();
-      this.showRestartStep(q);
+      if (!this.validStep()) return this.endQueue();
+      this.showStep(q);
     } else if (q.phase === "review") {
-      if (!this.validRestart()) this.endRestarts();
+      if (!this.validStep()) this.endQueue();
     } else if (a.busy) {
-      if (a.active !== q.key && a.active !== "refresh") return this.endRestarts();
+      if (a.active !== q.key && a.active !== "refresh") return this.endQueue();
       if (a.active === q.key) q.phase = "running";
     } else {
       const last = a.history?.[0],
@@ -406,7 +797,13 @@ class PatchPanel extends HTMLElement {
         q.phase !== "running" ||
         a.pending ||
         !(a.checked > q.checked) ||
-        last?.job !== "Restart " + g.id ||
+        last?.job !== (q.fleet ? "Update " : "Restart ") + g.id ||
+        (q.fleet &&
+          (!this.validFleet(q, q.index + 1) ||
+            last.trigger !== "owner" ||
+            !Number.isSafeInteger(last.started) ||
+            last.started < q.checked ||
+            last.started > last.time)) ||
         last.code !== "OK" ||
         !Number.isSafeInteger(last.time) ||
         last.time <= q.previous ||
@@ -418,14 +815,38 @@ class PatchPanel extends HTMLElement {
         rows[0].status !== "running" ||
         rows[0].reboot !== false
       )
-        return this.endRestarts();
-      if (++q.index === q.list.length) return this.endRestarts(true);
-      this.selectRestart();
+        return this.endQueue();
+      if (++q.index === q.list.length) return this.endQueue(true);
+      this.selectStep();
     }
   }
 
-  showRestartStep(q) {
+  showStep(q) {
     const g = q.list[q.index];
+    if (q.fleet) {
+      this.show(
+        (q.index ? "Install on " : "Canary install on ") + g.name + " · " + g.id,
+        [
+          q.index
+            ? "The previous guest passed verification. Check its service before continuing."
+            : "Verify this canary before approving any other guest.",
+          "Step " +
+            (q.index + 1) +
+            " of " +
+            q.list.length +
+            " · " +
+            g.service +
+            " · " +
+            impacts[g.rank],
+          g.count +
+            " packages and any eligible tools. Services may restart. Cancel stops the rollout.",
+        ],
+        "Install now",
+        () => this.send({ key: q.key, checked: q.checked, expires: q.expires, confirm: true }),
+        true,
+      );
+      return;
+    }
     this.show(
       "Restart " + g.name + " · " + g.id,
       [
@@ -456,14 +877,10 @@ class PatchPanel extends HTMLElement {
   async send(request) {
     if (this.sending || this.waiting) return;
     if (this.batch) {
-      if (request.key === "cancel") this.endRestarts();
+      if (request.key === "cancel") this.endQueue();
       else if (request.confirm) {
-        if (
-          this.batch.phase !== "review" ||
-          !this.validRestart() ||
-          this.batch.key !== request.key
-        ) {
-          this.endRestarts();
+        if (this.batch.phase !== "review" || !this.validStep() || this.batch.key !== request.key) {
+          this.endQueue();
           this.draw();
           return;
         }
@@ -481,7 +898,7 @@ class PatchPanel extends HTMLElement {
       this.until = now() + 35;
       if (request.key === "plan") this.draft = null;
     } catch (e) {
-      if (this.batch) this.endRestarts();
+      if (this.batch) this.endQueue();
       this.message = e.message || "Request failed. Check the bridge before retrying.";
     } finally {
       this.sending = false;
@@ -1157,7 +1574,7 @@ class PatchPanel extends HTMLElement {
         this.waiting = null;
       }
     }
-    this.trackRestarts();
+    this.trackQueue();
     const refresh =
       hosts.length && ["Machines", "Activity", "Automatic Updates", "Docker"].includes(view)
         ? this.action("refresh", "Refresh")
@@ -1206,12 +1623,15 @@ class PatchPanel extends HTMLElement {
       const q = this.batch;
       area.append(
         row(
-          body("Restart " + (q.index + 1) + " of " + q.list.length, q.list[q.index].name),
+          body(
+            (q.fleet ? "Rollout " : "Restart ") + (q.index + 1) + " of " + q.list.length,
+            q.list[q.index].name,
+          ),
           btn("Stop queue", () => {
             if (this.bridge?.pending === q.key && this.open && !this.waiting)
               this.send({ key: "cancel" });
             else {
-              this.endRestarts();
+              this.endQueue();
               this.draw();
             }
           }),
@@ -1245,7 +1665,7 @@ class PatchPanel extends HTMLElement {
             a.busy ? text(a.message) : "Report delayed or unavailable. Check the bridge.",
           ),
         );
-      if (pending && permitted(this.h, this.enabled, pending, now())) {
+      if (pending && !this.batch && permitted(this.h, this.enabled, pending, now())) {
         const req = { key: pending, checked: a.checked, expires: a.expires, confirm: true };
         const restart = pending.startsWith("restart_");
         const guest = hosts.find((g) => String(g.id) === pending.replace(/^restart_/, ""));
@@ -1413,6 +1833,8 @@ class PatchPanel extends HTMLElement {
           ),
         );
       this.providers(area, "", native);
+    } else if (view === "Machines" && this.planning && hosts.length) {
+      this.fleetView(area, a);
     } else if (view === "Machines") {
       const flagged = hosts.filter((g) => g.reboot === true).length;
       const affected = hosts.filter((g) => g.security > 0).length;
@@ -1472,6 +1894,21 @@ class PatchPanel extends HTMLElement {
         );
         area.append(shortcut);
       }
+      const rollout = btn(
+        "",
+        () => {
+          this.planning = true;
+          this.main.scrollTop = 0;
+          this.draw();
+        },
+        "shortcut",
+      );
+      rollout.append(
+        tile("server"),
+        body("Fleet rollout", "Service groups, dependencies and canary checks"),
+        icon("arrow"),
+      );
+      area.append(rollout);
       const search = input("search", "Find machine by name or ID", this.machineQuery, (v) => {
         this.machineQuery = v;
         this.draw();
@@ -1718,7 +2155,7 @@ class PatchPanel extends HTMLElement {
     }
   }
   action(key, label) {
-    if (!permitted(this.h, this.enabled, key, now())) return null;
+    if (this.batch || !permitted(this.h, this.enabled, key, now())) return null;
     return btn(
       label,
       () => this.send({ key }),

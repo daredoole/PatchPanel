@@ -111,6 +111,19 @@ try {
   await size(430);
   assert((await layout()).bottom);
   await shot("machines-phone");
+  await page.getByRole("button", { name: /Fleet rollout/ }).click();
+  await page.getByLabel("Include Automation").check();
+  await page.getByText("Canary · Automation").waitFor();
+  await size(1024);
+  await shot("rollout");
+  await click("Review rollout");
+  await click("Review canary");
+  await click("Install now");
+  await page.clock.setFixedTime(new Date("2026-11-16T14:30:03Z"));
+  await page.getByText("All rollout installs verified.").waitFor();
+  await page.clock.setFixedTime(new Date("2026-11-16T14:30:00Z"));
+  await page.reload();
+  await size(430);
   await click("Docker");
   await page.getByText("Music library").waitFor();
   await size(430);
@@ -122,6 +135,7 @@ try {
   assert.equal(await page.getByText("Media indexer", { exact: true }).count(), 0);
   await click("Machines");
   await size(1050);
+  await page.locator("summary").first().click();
   await click("Restart");
   await click("Review");
   await shot("restart", page.getByRole("dialog"));
@@ -195,7 +209,7 @@ try {
   await offline.context().setOffline(true);
   await offline.goto(new URL("../_site/PatchPanel-guide.html", import.meta.url).href);
   assert.equal(await offline.locator("article").count(), 3);
-  assert.equal(await offline.locator("main img").count(), 9);
+  assert.equal(await offline.locator("main img").count(), 10);
   await offline.locator("main img").evaluateAll(async (images) => {
     for (const img of images) {
       if (!img.src.startsWith("data:image/png;base64,"))

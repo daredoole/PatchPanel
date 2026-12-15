@@ -36,6 +36,7 @@ const data = {
     },
     {
       id: 33,
+      reboot: false,
       safety,
       name: "Automation",
       count: 2,
@@ -158,7 +159,10 @@ const states = {
 for (const key of [...data.allowed, "refresh", "confirm", "cancel"])
   states["input_button.lab_patch_" + key] = {};
 function render() {
-  states["sensor.homelab_updates"] = { state: "6", attributes: structuredClone(data) };
+  states["sensor.homelab_updates"] = {
+    state: String(data.hosts.reduce((n, g) => n + (g.count || 0), 0)),
+    attributes: structuredClone(data),
+  };
   panel.hass = {
     states: { ...states },
     entities: {
@@ -199,11 +203,39 @@ function simulate(domain, action, params) {
         const restart = data.pending.startsWith("restart_");
         const id = data.pending.replace(/^restart_/, "");
         const name = data.hosts.find((host) => String(host.id) === id)?.name;
-        data.history.unshift({
-          job: (restart ? "Restart " : "Update ") + name,
-          status: "Simulated",
-          time: now(),
-        });
+        if (!restart && /^\d+$/.test(id)) {
+          const started = now();
+          data.pending = "";
+          data.busy = true;
+          data.active = id;
+          data.message = "Simulating guest update…";
+          setTimeout(() => {
+            const guest = data.hosts.find((g) => String(g.id) === id);
+            data.security -= guest.security;
+            guest.count = guest.security = 0;
+            data.checked = now();
+            data.allowed = data.allowed.filter((k) => k !== id);
+            data.active = "";
+            data.busy = false;
+            data.message = "Ready";
+            data.history.unshift({
+              job: "Update " + id,
+              code: "OK",
+              status: "Demo completed",
+              started,
+              trigger: "owner",
+              time: data.checked,
+            });
+            for (const key of ["21", "33"])
+              states["sensor.homelab_packages_" + key].attributes.checked = data.checked;
+            render();
+          }, 1600);
+        } else
+          data.history.unshift({
+            job: (restart ? "Restart " : "Update ") + name,
+            status: "Simulated",
+            time: now(),
+          });
       }
       data.pending = "";
     }
