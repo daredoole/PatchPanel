@@ -67,7 +67,7 @@ Choose **Setup** in the header. The first check runs automatically against the s
 - Search **Sources** by name, entity ID or provider. **Ungrouped** sources still appear in Home Assistant. Check unavailable entities in their original integration.
 - **Pairing settings** and **Provider settings** both open the Patch Panel integration. Choose **Configure**, then follow the matching steps below. Direct installs are a separate permission.
 - Compare recent reports with paired machines. Check the reporter if it has been silent for 15 minutes. Backup and health counts cover managed guests only and do not guarantee an install will be authorized.
-- Use Tab and Shift+Tab to move, Enter to activate and Escape to close dialogs. The Setup page announces count changes. Setup and the integration configuration forms support Spanish and English. Other tabs remain in English.
+- Use Tab and Shift+Tab to move, Enter to activate and Escape to close dialogs. The Setup page announces count changes. Provider Review and Install buttons include the target in their accessible names. Cancel or Escape returns to the same Install button if it is still available. Setup and the integration configuration forms support Spanish and English. Other tabs remain in English.
 
 ## Review your first update
 
