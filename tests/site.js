@@ -81,6 +81,25 @@ try {
   await click("Dark");
   await page.setViewportSize({ width: 1050, height: 1100 });
   await page.reload();
+  await click("Setup");
+  await page
+    .locator(".onboarding")
+    .getByText(/passed backup and health checks/)
+    .waitFor();
+  const setupTree = await panel.ariaSnapshot();
+  for (const landmark of [
+    'heading "Setup"',
+    'link "Pairing settings"',
+    'link "Provider settings"',
+    'searchbox "Find a source"',
+    'button "View machines"',
+    "status",
+  ])
+    assert(setupTree.includes(landmark), landmark);
+  await size(1020);
+  await page.mouse.move(0, 0);
+  await shot("setup");
+  await click("View machines");
   await page.locator("summary").first().click();
   await page.getByText("Security · curl, libcurl4").waitFor();
   await size(1050);
@@ -213,7 +232,7 @@ try {
   await offline.context().setOffline(true);
   await offline.goto(new URL("../_site/PatchPanel-guide.html", import.meta.url).href);
   assert.equal(await offline.locator("article").count(), 3);
-  assert.equal(await offline.locator("main img").count(), 10);
+  assert.equal(await offline.locator("main img").count(), 11);
   await offline.locator("main img").evaluateAll(async (images) => {
     for (const img of images) {
       if (!img.src.startsWith("data:image/png;base64,"))

@@ -58,6 +58,17 @@ gh attestation verify patch_panel-0.8.0b1.zip \
 
 ![Light mode showing four native Home Assistant update entities with Review buttons](images/first-run.png)
 
+## Check your setup
+
+Choose **Setup** in the header. The first check runs automatically against the states already in Home Assistant. You can use the update list without a fleet bridge. No network scan, pairing, install or permission change runs when you open Setup.
+
+![Setup with four responding update entities, two recent Linux reports and two protected guests](images/setup.png)
+
+- Search **Sources** by name, entity ID or provider. **Ungrouped** sources still appear in Home Assistant. Check unavailable entities in their original integration.
+- **Pairing settings** and **Provider settings** both open the Patch Panel integration. Choose **Configure**, then follow the matching steps below. Direct installs are a separate permission.
+- Compare recent reports with paired machines. Check the reporter if it has been silent for 15 minutes. Backup and health counts cover managed guests only and do not guarantee an install will be authorized.
+- Use Tab and Shift+Tab to move, Enter to activate and Escape to close dialogs. The Setup page announces count changes. Setup and the integration configuration forms support Spanish and English. Other tabs remain in English.
+
 ## Review your first update
 
 The example shows a weather station on version 1.9 with version 2.0 available. Select **Review** to open that integration’s own update dialog. Check its release notes, backup options and restart requirements before proceeding. The provider determines which actions are available.

@@ -18,6 +18,12 @@ Patch Panel finds the updates your Home Assistant integrations already report. R
 
 ![Patch Panel in light mode showing available updates for a weather station and a garage camera](docs/images/first-run.png)
 
+## Check your setup
+
+Choose **Setup** from any tab to see responding update entities, paired Linux reports, install permissions and backup readiness. Search by provider, name or entity ID. This check reads existing Home Assistant data and makes no service calls.
+
+![Dark Setup page with read-only discovery, Linux pairing, permissions, recovery and searchable update sources](docs/images/setup.png)
+
 ## Add your homelab
 
 Group trusted Home Assistant update entities under **Docker** or **Inventory**. Start with **Review**. Optionally enable **Install** for individual entities so the owner can confirm a version and track installation here. [Configure providers](docs/getting-started.md#docker-and-linux-providers) or [try a simulated container update](https://daredoole.github.io/PatchPanel/).

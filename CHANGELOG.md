@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.9.0b1
+
+* Adds read-only discovery, searchable source groups, Linux pairing guidance and checks for missing providers, permissions and guest protection.
+* Supports Spanish in Setup and Home Assistant configuration forms. Adds keyboard focus recovery, status announcements and reduced-motion styling.
+* Includes a guided demo, screenshots and browser coverage with 5,000 simulated entities. Tests installation and upgrades from 0.2.0b1 and 0.8.0b1.
+
 ## 0.8.0b1
 
 * Adds optional blackout dates, three-window previews and maintenance summaries with compatible bridges. Schedules remain in Eastern time. Each guest restart still requires manual confirmation.

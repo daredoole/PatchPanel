@@ -19,6 +19,7 @@ FILES = (
     "manifest.json",
     "strings.json",
     "translations/en.json",
+    "translations/es.json",
     "brand/icon.png",
     "brand/icon@2x.png",
     "frontend/panel.js",

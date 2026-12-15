@@ -1,0 +1,64 @@
+{
+  "title": "Patch Panel",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurar Patch Panel",
+        "description": "Añade el panel de administración y detecta las actualizaciones de Home Assistant. Para un inventario Linux cifrado de solo lectura, deja los controles desactivados y selecciona Configurar después. Los controles del puente también permiten al propietario reiniciar Core manualmente.",
+        "data": {
+          "controls": "Permitir solicitudes del propietario a mi puente existente"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Patch Panel ya está configurado."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Equipos y controles",
+        "description": "Para vincular un agente de Linux, introduce un nombre nuevo. Para acceso de solo lectura, deja los controles desactivados. Los controles del puente permiten al propietario reiniciar Core manualmente. Cambia esta opción por separado. Desactiva las programaciones guardadas en el puente antes de desconectarlo.",
+        "data": {
+          "controls": "Permitir solicitudes del propietario a mi puente existente",
+          "machine": "Añadir un equipo por nombre",
+          "remove": "Desconectar un equipo existente",
+          "providers": "Configurar proveedores de actualizaciones de Docker y Linux"
+        }
+      },
+      "pair": {
+        "title": "Vincular {name}",
+        "description": "Ejecuta el comando pair del agente de Patch Panel en el equipo. Cuando se solicite, introduce este código privado antes de que transcurran cinco minutos.\n\n`{code}`\n\nIntroduce a continuación los 12 caracteres que muestra el equipo. Después, inicia el agente.",
+        "data": {
+          "fingerprint": "Código de verificación del equipo"
+        }
+      },
+      "revoke": {
+        "title": "¿Desconectar {name}?",
+        "description": "Se dejarán de aceptar informes y se eliminará el dispositivo del inventario. Detén el agente por separado. Para volver a conectarlo, vincúlalo con una clave nueva."
+      },
+      "providers": {
+        "title": "Proveedores de Docker y Linux",
+        "description": "Selecciona las entidades de actualización existentes de Home Assistant. Revisar abre el diálogo del proveedor. Para ofrecer al propietario la instalación con confirmación, vuelve a seleccionar las entidades de confianza en el último campo. Para solo revisar, déjalo vacío. Elige proveedores que nunca reinicien el sistema automáticamente.",
+        "data": {
+          "docker": "Actualizaciones de Docker",
+          "linux": "Actualizaciones de Linux",
+          "installs": "Permitir la instalación directa para estas entidades"
+        }
+      }
+    },
+    "error": {
+      "separate": "Cambia una sola opción cada vez.",
+      "invalid_name": "Usa un nombre único de hasta 48 caracteres. Puedes vincular hasta 64 equipos.",
+      "waiting": "No se recibió la solicitud de vinculación. Comprueba la dirección local, el reloj y el código.",
+      "mismatch": "Introduce el código de verificación del equipo correcto. Si no coincide, cancela y vuelve a empezar.",
+      "overlap": "Elige un solo grupo para cada entidad de actualización.",
+      "unassigned": "Asigna la entidad a Docker o Linux antes de activar la instalación.",
+      "missing": "Elimina las entidades que faltan o vuelve a conectar sus proveedores."
+    },
+    "abort": {
+      "duplicate": "El equipo ya está vinculado o la lista ha cambiado. Revisa tus dispositivos y vuelve a intentarlo.",
+      "expired": "La invitación ha caducado. Inicia una nueva vinculación."
+    }
+  }
+}
