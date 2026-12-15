@@ -76,7 +76,16 @@ try {
   assert.match(await page.locator(".visually-hidden").textContent(), /5000/);
   await click("Next");
   await click("Previous");
-  await field("Find a source").fill("Service 4999");
+  const stableSearch = async (box, query) => {
+    await box.focus();
+    const prior = await box.elementHandle();
+    await box.pressSequentially(query);
+    await page.evaluate(() => card.draw());
+    assert(await prior.evaluate((n) => n.isConnected && n.matches(":focus")));
+    assert.equal(await box.inputValue(), query);
+    await prior.dispose();
+  };
+  await stableSearch(field("Find a source"), "Service 4999");
   assert.equal(await page.locator(".sources .row").count(), 1);
   await page.evaluate(() => {
     card.draw();
@@ -101,12 +110,12 @@ try {
     card.hass = h;
   });
   assert.deepEqual(await page.evaluate(() => calls), []);
-  await click("Review");
+  await click("Review <b>Example</b> · update.app_1");
   assert.deepEqual(await page.evaluate(() => opened), ["update.app_1"]);
   await click("Show more");
   assert.equal(await page.locator("section .row").count(), 100);
   await click("Show all");
-  await field("Search updates").fill("Service 4999");
+  await stableSearch(field("Search updates"), "Service 4999");
   assert.equal(await page.locator("section .row").count(), 1);
   const timing = await page.evaluate(async () => {
     let draws = 0;
@@ -230,9 +239,9 @@ try {
   });
   await click("Docker");
   await page.getByText("Music", { exact: true }).waitFor();
-  const installs = () => page.getByRole("button", { name: "Install", exact: true }).count();
+  const installs = () => page.getByRole("button", { name: /^Install .+ · update\./ }).count();
   assert.equal(await installs(), 0);
-  await click("Review");
+  await click("Review Music · update.wud_music");
   assert.equal(await page.evaluate(() => opened.at(-1)), "update.wud_music");
   await page.evaluate(() => {
     card.panel = { config: { sources: config } };
@@ -249,16 +258,34 @@ try {
     card.panel = { config: { sources: config } };
   });
   await click("Back");
-  await click("Install");
+  const trigger = page.getByRole("button", {
+    name: "Install Music · update.wud_music",
+    exact: true,
+  });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Cancel", exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => card.shadowRoot.activeElement.textContent), "Cancel");
+  await page.evaluate(() => card.draw());
+  await page.keyboard.press("Tab");
+  assert.equal(
+    await page.evaluate(() => card.shadowRoot.activeElement.textContent),
+    "Confirm install",
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => card.shadowRoot.activeElement?.dataset?.install === source);
+  assert.deepEqual(await page.evaluate(() => providerCalls), []);
+  await click("Install Music · update.wud_music");
   await click("Cancel");
-  await click("Install");
+  await page.waitForFunction(() => card.shadowRoot.activeElement?.dataset?.install === source);
+  await click("Install Music · update.wud_music");
   await page.evaluate(() =>
     provider({}, "on", { user: { id: "new-owner", is_admin: true, is_owner: true } }),
   );
   assert.equal(await page.locator("dialog[open]").count(), 0);
   await page.evaluate(() => provider());
   for (const change of ["device", "entry", "timestamp"]) {
-    await click("Install");
+    await click("Install Music · update.wud_music");
     await page.evaluate((change) => {
       const current = card.h;
       const entity = { ...current.entities[source] };
@@ -277,11 +304,11 @@ try {
     await page.evaluate(() => provider());
   }
   assert.deepEqual(await page.evaluate(() => providerCalls), []);
-  await click("Install");
+  await click("Install Music · update.wud_music");
   await page.evaluate(() => provider({ latest_version: "3" }));
   await click("Confirm install");
   await page.getByText(/permissions changed/).waitFor();
-  await click("Install");
+  await click("Install Music · update.wud_music");
   await page.clock.fastForward(121000);
   await click("Confirm install");
   assert.deepEqual(await page.evaluate(() => providerCalls), []);
@@ -308,7 +335,7 @@ try {
     }
     provider();
   });
-  await click("Install");
+  await click("Install Music · update.wud_music");
   await click("Confirm install");
   assert.deepEqual(await page.evaluate(() => providerCalls), [
     ["update", "install", { entity_id: "update.wud_music", version: "2", backup: true }],
@@ -329,11 +356,11 @@ try {
       },
     }),
   );
-  await click("Install");
+  await click("Install Packages · update.linux");
   await click("Confirm install");
   await page.getByText(/Unable to confirm installation/).waitFor();
   await page.evaluate(() => provider());
-  await click("Install");
+  await click("Install Packages · update.linux");
   await click("Confirm install");
   assert.deepEqual(await page.evaluate(() => providerCalls.at(-1)), [
     "update",
@@ -451,6 +478,7 @@ try {
   });
   await click("Machines");
   const searchMachines = field("Find machine by name or ID");
+  await stableSearch(searchMachines, "media");
   await searchMachines.fill(" MEDIA ");
   assert.equal(await page.locator("summary").count(), 1);
   await searchMachines.fill("9");

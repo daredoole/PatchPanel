@@ -18,7 +18,7 @@ import {
   schedulePreview,
   dispatch,
   intervals,
-} from "./policy.js?v=1.0.0b1";
+} from "./policy.js?v=1.0.0b2";
 
 const impacts = ["Low impact", "Standard", "Critical"];
 const now = () => Date.now() / 1000;
@@ -280,19 +280,46 @@ const machineFilters = {
   Restarts: (g) => g.reboot === true,
 };
 
+// Keep the active search box and its ancestors mounted. Replacing the box
+// interrupts IME composition and makes screen readers repeat its label.
+function refreshSearch(field, area) {
+  let next = area.querySelector('input[type="search"]');
+  if (
+    !next ||
+    next.getAttribute("aria-label") !== field.getAttribute("aria-label") ||
+    next.value !== field.value
+  )
+    return false;
+  const path = [];
+  for (let prior = field; next !== area; prior = prior.parentElement, next = next.parentElement) {
+    const a = prior.parentElement,
+      b = next.parentElement;
+    if (!a || a.tagName !== b.tagName || a.className !== b.className || a.lang !== b.lang)
+      return false;
+    path.push([prior, next]);
+  }
+  for (const [prior, fresh] of path) {
+    while (prior.previousSibling) prior.previousSibling.remove();
+    while (prior.nextSibling) prior.nextSibling.remove();
+    while (fresh.previousSibling) prior.parentNode.prepend(fresh.previousSibling);
+    while (fresh.nextSibling) prior.parentNode.append(fresh.nextSibling);
+  }
+  return true;
+}
 class PatchPanel extends HTMLElement {
   constructor() {
     super();
     const root = this.attachShadow({ mode: "open" });
     const css = el("link");
     css.rel = "stylesheet";
-    css.href = new URL("./panel.css?v=1.0.0b1", import.meta.url).href;
+    css.href = new URL("./panel.css?v=1.0.0b2", import.meta.url).href;
     this.main = el("main");
     this.dialog = el("dialog");
     this.nav = el("nav");
     this.nav.setAttribute("aria-label", "Patch Panel");
     this.live = el("div", "visually-hidden");
     this.live.setAttribute("role", "status");
+    this.live.setAttribute("aria-live", "polite");
     this.live.setAttribute("aria-atomic", "true");
     root.append(css, this.nav, this.main, this.dialog, this.live);
     this.query = "";
@@ -305,6 +332,14 @@ class PatchPanel extends HTMLElement {
         this.send({ key: "cancel" });
       if (!this.dialog.open) this.dialog.replaceChildren();
       this.draw();
+      if (!this.dialog.open && this.returnInstall) {
+        const target = this.returnInstall;
+        this.returnInstall = null;
+        const button = [...this.main.querySelectorAll("button[data-install]")].find(
+          (b) => b.dataset.install === target.id && b.getAttribute("aria-label") === target.label,
+        );
+        (button || this.main.querySelector("h1"))?.focus({ preventScroll: true });
+      }
     };
     try {
       this.toggleAttribute("light", localStorage.getItem("patch-panel-theme") === "light");
@@ -351,6 +386,7 @@ class PatchPanel extends HTMLElement {
     const sessionChanged = this.sessionOwner !== owner;
     this.sessionOwner = owner;
     if (prev && sessionChanged) {
+      this.returnInstall = null;
       this.batch = null;
       this.draft = null;
       this.dialog.close();
@@ -1069,7 +1105,8 @@ class PatchPanel extends HTMLElement {
       this.isConnected && !this.nativeJob && !this.sending && !this.waiting && !this.batch,
     );
   }
-  confirmInstall(offer) {
+  confirmInstall(offer, label) {
+    this.returnInstall = { id: offer.id, label };
     const expires = now() + 120;
     this.show(
       "Install update?",
@@ -1085,7 +1122,10 @@ class PatchPanel extends HTMLElement {
         "Check for service interruptions. Cancel if the provider might reboot the machine.",
       ],
       "Confirm install",
-      () => this.install(offer, expires),
+      () => {
+        this.returnInstall = null;
+        this.install(offer, expires);
+      },
     );
   }
   async install(offer, expires) {
@@ -1217,24 +1257,31 @@ class PatchPanel extends HTMLElement {
               : state.state === "off"
                 ? "Current"
                 : "Unavailable";
+      const name = d.friendly_name ? text(d.friendly_name) + " · " + id : id;
+      const review = btn("Review", () =>
+        this.dispatchEvent(
+          new CustomEvent("hass-more-info", {
+            detail: { entityId: id },
+            bubbles: true,
+            composed: true,
+          }),
+        ),
+      );
+      review.setAttribute("aria-label", "Review " + name);
+      const install = offer
+        ? btn("Install", () => this.confirmInstall(offer, "Install " + name), "primary")
+        : null;
+      if (install) {
+        install.dataset.install = id;
+        install.setAttribute("aria-label", "Install " + name);
+      }
       list.append(
         row(
           body(
             d.friendly_name || id,
             status + " · " + text(d.installed_version) + " → " + text(d.latest_version),
           ),
-          actions(
-            btn("Review", () =>
-              this.dispatchEvent(
-                new CustomEvent("hass-more-info", {
-                  detail: { entityId: id },
-                  bubbles: true,
-                  composed: true,
-                }),
-              ),
-            ),
-            offer ? btn("Install", () => this.confirmInstall(offer), "primary") : null,
-          ),
+          actions(review, install),
         ),
       );
     }
@@ -2338,6 +2385,10 @@ class PatchPanel extends HTMLElement {
     if (setupView) heading.parentNode.lang = spanish ? "es" : "en";
     const label = active?.getAttribute("aria-label");
     const keep = active && this.main.contains(active) && !this.dialog.open;
+    if (keep && !this.focusTitle && active.type === "search" && refreshSearch(active, area)) {
+      this.main.scrollTop = position;
+      return;
+    }
     this.main.replaceChildren(area);
     this.main.scrollTop = position;
     if (this.focusTitle) {

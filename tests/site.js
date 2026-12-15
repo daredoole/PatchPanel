@@ -147,7 +147,7 @@ try {
   await page.getByText("Music library").waitFor();
   await size(430);
   await shot("docker-phone");
-  await click("Install");
+  await click("Install Media indexer · update.media_index");
   await click("Confirm install");
   await page.getByText(/Installing 50%/).waitFor();
   await page.getByText(/updated to 4.3.2/).waitFor();

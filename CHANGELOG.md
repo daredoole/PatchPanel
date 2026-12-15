@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.0b2
+
+* Preserve focus and text selection in Setup, provider and machine searches while results refresh. Announce Setup count changes politely.
+* Include the provider name and entity ID in the accessible label for Review and Install. Cancel or Escape returns focus to the same Install action when it still exists.
+* Verify the keyboard path in Chromium and Firefox and exercise the demo with Orca. Test recovery to 1.0.0b1 before reapplying the beta.
+
 ## 1.0.0b1
 
 * Require an explicit connection and identified owner for maintenance requests. Invalidate open confirmations after a session change. Check the provider state timestamp, device, configuration entry when present, and owner again before dispatching an install.
