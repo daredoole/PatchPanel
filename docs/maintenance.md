@@ -154,3 +154,9 @@ The optional bridge adds a separate image report. A **tag changed** report means
 Turn off **Automatic installs**, keep or disable reminders as desired, then choose **Review changes → Save schedule**. Wait for acknowledgement and verify **Automatic installs off**. Turning off periodic checks alone leaves saved install windows intact. If you are retiring the bridge, disable both windows and verify its stored plan before disconnecting it.
 
 [Setup](getting-started.md) · [Troubleshooting and recovery](troubleshooting.md)
+
+## When a bridge host needs a restart
+
+A machine running the update bridge cannot monitor its own outage. When the bridge identifies that host, Machines keeps the restart warning and excludes it from Restart All and restart reminders. The owner may see **Review bridge restart** if a separate controller is installed and the target matches. The link opens a review page. Opening the page never restarts a machine.
+
+Without that controller, review the machine in its management console. Check that maintenance is idle, account for services that will go offline and verify a new inventory after recovery. The [bridge contract](../BRIDGE.md) describes the optional integration.

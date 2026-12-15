@@ -1,6 +1,6 @@
 # Patch Panel 1.0 beta evidence
 
-1.0.0b2 is available for beta testing through a custom repository. Default catalog inclusion and a stable release are separate decisions. See [installation](getting-started.md), [security boundaries](../SECURITY.md) and [release verification](../RELEASING.md).
+1.0.0b3 is available for beta testing through a custom repository. Default catalog inclusion and a stable release are separate decisions. See [installation](getting-started.md), [security boundaries](../SECURITY.md) and [release verification](../RELEASING.md).
 
 ## What the package tests cover
 
@@ -9,7 +9,7 @@
 | 2026.10.4 | 3.14 | 20260930.5 | Clean, upgrade, rollback, recovery and removal |
 | 2026.12.2 | 3.14 | 20261125.5 | Same drill plus Marketplace metadata and archive validation |
 
-Each row boots seven loopback processes from packaged files. The drill upgrades a 0.2.0b1 installation with controls off and a 1.0.0b1 installation with controls on. It preserves the latter configuration while replacing the candidate component with 1.0.0b1 and then reapplying the candidate. Each restart checks the panel version, admin visibility, controls and reporter enrollment. The recovered installation rejects a disconnected reporter and accepts its replacement. Removing the entry clears the panel and inventory sensors.
+Each row boots seven loopback processes from packaged files. The drill upgrades a 0.2.0b1 installation with controls off and a 1.0.0b2 installation with controls on. It preserves the latter configuration while replacing the candidate component with 1.0.0b2 and then reapplying the candidate. Each restart checks the panel version, admin visibility, controls and reporter enrollment. The recovered installation rejects a disconnected reporter and accepts its replacement. Removing the entry clears the panel and inventory sensors.
 
 These tests use synthetic states and inert update entities. They do not install real packages, reboot guests, restore a host backup or verify a third-party executor. The matrix only records the versions exercised. Run both [installed package checks](../RELEASING.md#installed-package-checks) to repeat the drill.
 
