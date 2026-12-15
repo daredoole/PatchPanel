@@ -53,6 +53,12 @@ Run `node tests/performance.js` with the [test dependencies](../RELEASING.md#loc
 
 The first page rendered 60 native rows or eight discovered sources. A burst of 500 unrelated state assignments caused zero redraws. CI checks bounded rows and redraws on each run. Timing varies across hardware and is recorded for comparison.
 
+### Comparing the accessibility changes
+
+To compare the two releases under similar load, we ran the same benchmark four times in this order — b1, b2, b2, b1. With 5,000 simulated updates, median construction and layout times for the Home Assistant view were 7.6–7.8 ms on b1 and 7.7–7.8 ms on b2 in Chromium. Firefox took 9 ms on both. These paired runs were slower than the original baseline above for both releases.
+
+An additional b2 check alternated a broad query and a single match 105 times per view in Setup and Home Assistant. Both browsers kept the same input, keyboard focus and backward text selection throughout. This local check used synthetic input events. It does not measure spoken feedback latency or mobile keyboard behavior.
+
 ## Catalog submission checklist
 
 1. Verify the [publishing requirements](https://www.hacs.xyz/docs/publish/include/) and [integration structure](https://www.hacs.xyz/docs/publish/integration/). Confirm maintainer eligibility, public visibility and the current [catalog template](https://github.com/hacs/default/blob/master/.github/PULL_REQUEST_TEMPLATE.md).
