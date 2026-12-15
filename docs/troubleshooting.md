@@ -41,6 +41,16 @@ If a request times out, check the last bridge result and the guest’s current s
 
 **Automatic installs paused.** Inspect **Activity** and the bridge’s local audit log. Confirm the package manager is idle and the affected guest is healthy. Resolve the failure, refresh inventory and review the schedule before explicitly resuming.
 
+## Fleet rollout
+
+**Review rollout is disabled.** Expand the selected machines in Machines and check backup age, free space, health, restart status and package counts. The planner requires a protected bridge, current inventory and owner access. Use **Clear** if you selected targets under a different service filter.
+
+**The canary is unavailable.** Choose a guest that does not depend on another selected guest. For a dependency cycle, edit the service settings until each prerequisite has a clear order. A missing machine might have been renamed or replaced. Verify its identity before updating the dependency.
+
+**The first install completed but the queue stopped.** Check Activity for a completed owner job and look for remaining packages or a restart requirement. The bridge must report the in-progress guest ID and a fresh verified result. A disconnected browser can miss that transition. Check the application manually and start a new plan only for the remaining targets.
+
+**My service groups are missing.** Groups are local to the browser, site and account that saved them. Private browsing, clearing site storage or switching devices can remove those preferences. Recheck all dependencies before planning. Automatic schedules are stored separately on the bridge.
+
 ## Recover from a failed action
 
 1. Stop further scheduled installs through the bridge if needed. Preserve the most recent job result and timestamp.

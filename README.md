@@ -1,7 +1,7 @@
 <p align="center"><img src="custom_components/patch_panel/brand/icon.png" width="88" alt=""></p>
 <h1 align="center">Patch Panel</h1>
 <p align="center"><strong>Home Assistant updates and homelab maintenance in one sidebar.</strong></p>
-<p align="center">Home Assistant 2026.10.4+ &nbsp; · &nbsp; <a href="https://github.com/daredoole/PatchPanel/releases/tag/v0.6.0b1">Beta 0.6.0b1</a> &nbsp; · &nbsp; <a href="LICENSE">MIT</a></p>
+<p align="center">Home Assistant 2026.10.4+ &nbsp; · &nbsp; <a href="https://github.com/daredoole/PatchPanel/releases/tag/v0.7.0b1">Beta 0.7.0b1</a> &nbsp; · &nbsp; <a href="LICENSE">MIT</a></p>
 <p align="center"><a href="#installation">Install</a> &nbsp; · &nbsp; <a href="docs/getting-started.md">First run</a> &nbsp; · &nbsp; <a href="docs/maintenance.md">Maintenance windows</a> &nbsp; · &nbsp; <a href="docs/troubleshooting.md">Troubleshooting</a> &nbsp; · &nbsp; <a href="https://github.com/sponsors/daredoole">Sponsor</a></p>
 
 Patch Panel finds the updates your Home Assistant integrations already report. Review installed and available versions, search by device name, and open the provider’s update dialog. No YAML, credentials or agent are needed for this view.
@@ -10,9 +10,9 @@ Patch Panel finds the updates your Home Assistant integrations already report. R
 
 ## Installation
 
-[Download the beta ZIP](https://github.com/daredoole/PatchPanel/releases/download/v0.6.0b1/patch_panel-0.6.0b1.zip) · [Checksums](https://github.com/daredoole/PatchPanel/releases/download/v0.6.0b1/SHA256SUMS) · [Optional Linux reporter](https://github.com/daredoole/PatchPanel/releases/download/v0.6.0b1/patch_panel_reporter.py)
+[Download the beta ZIP](https://github.com/daredoole/PatchPanel/releases/download/v0.7.0b1/patch_panel-0.7.0b1.zip) · [Checksums](https://github.com/daredoole/PatchPanel/releases/download/v0.7.0b1/SHA256SUMS) · [Optional Linux reporter](https://github.com/daredoole/PatchPanel/releases/download/v0.7.0b1/patch_panel_reporter.py)
 
-1. **Install one way.** Back up your configuration. In **Settings → Marketplace → Add from link**, enter `daredoole/PatchPanel`, show prereleases for this repository and select `v0.6.0b1`. For a new manual installation, extract the verified ZIP beside `configuration.yaml`. Follow the [installation guide](docs/getting-started.md) for verification and restart instructions.
+1. **Install one way.** Back up your configuration. In **Settings → Marketplace → Add from link**, enter `daredoole/PatchPanel`, show prereleases for this repository and select `v0.7.0b1`. For a new manual installation, extract the verified ZIP beside `configuration.yaml`. Follow the [installation guide](docs/getting-started.md) for verification and restart instructions.
 2. **Add the integration.** After Home Assistant loads the component, [open setup](https://my.home-assistant.io/redirect/config_flow_start/?domain=patch_panel) or go to **Settings → Devices & services → Add integration → Patch Panel**. Leave **Allow owner requests to my existing fleet bridge** off for native updates.
 3. **Open Patch Panel** as an administrator. Select **Review** to see the provider’s options. Use **Show all** if the available list is empty.
 
@@ -34,6 +34,7 @@ An existing [compatible bridge](BRIDGE.md) adds the machine inventory shown abov
 
 | What you want to do | Where to go |
 | --- | --- |
+| Plan a staged rollout | **Machines** → **Fleet rollout** → edit dependencies → select a canary |
 | Check backup readiness and health | **Machines** → **Safety & recovery** → expand a guest on a protected bridge |
 | Review possible CVE matches | **Security** → **Vendor advisories** on supported bridges, or **Inventory** for a paired reporter with a local feed |
 | Find security candidates or pending restarts | **Machines** → search by name or ID → **Security** or **Restarts** |
@@ -50,6 +51,12 @@ An existing [compatible bridge](BRIDGE.md) adds the machine inventory shown abov
 | Docker image reports | Recent activity |
 | :---: | :---: |
 | ![Mobile Docker report showing one changed image tag and one matching tag](docs/images/docker-phone.png) | ![Mobile activity view showing a simulated restart and inventory check](docs/images/activity-phone.png) |
+
+### Roll out updates one guest at a time
+
+Open **Machines → Fleet rollout**. Set service groups, dependencies and impact levels in your browser. Choose the first guest and review the full order before making a request. The bridge checks health and backup readiness before each install. Every guest needs a separate owner confirmation. A failed check or required restart stops the queue.
+
+![Fleet rollout with a selected canary, a restart blocker and an offline guest](docs/images/rollout.png)
 
 ### Decide when updates run
 

@@ -16,7 +16,9 @@ Next steps include source package attribution for kernel variants, grouping rela
 
 ## 0.7 · Fleet management
 
-Group machines by service, dependencies and criticality. Preview the affected services and update order. Start with one canary, check its health and stop the rollout if verification fails.
+The first beta supports browser-local service groups, dependencies, impact ratings and a selectable canary. Each guest needs a separate confirmation. The panel stops on an unverified outcome or a new restart requirement. [Try the illustrated walkthrough](docs/maintenance.md).
+
+Next steps include shared profiles, bridge-enforced service rules and application-specific health checks.
 
 ## 0.8 · Automation
 
