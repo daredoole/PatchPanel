@@ -123,6 +123,7 @@ const states = {
     attributes: { friendly_name: "Garage camera", installed_version: "2.4", latest_version: "2.5" },
   },
   "update.media_index": {
+    last_updated: "2026-01-01T00:00:00Z",
     state: "on",
     attributes: {
       friendly_name: "Media indexer",
@@ -132,6 +133,7 @@ const states = {
     },
   },
   "update.linux_packages": {
+    last_updated: "2026-01-01T00:00:00Z",
     state: "on",
     attributes: {
       friendly_name: "Build server packages",
@@ -177,12 +179,13 @@ function render() {
     attributes: structuredClone(data),
   };
   panel.hass = {
+    connected: true,
     states: { ...states },
     entities: {
       "update.media_index": { platform: "demo" },
       "update.linux_packages": { platform: "demo" },
     },
-    user: { is_admin: true, is_owner: true },
+    user: { id: "owner", is_admin: true, is_owner: true },
     callService: simulate,
   };
 }

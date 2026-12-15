@@ -31,16 +31,20 @@ jobs:
 
   home-assistant:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
           python-version: "3.14"
       - run: uv venv && uv pip install -r requirements_test.txt
       - run: .venv/bin/mypy
       - run: .venv/bin/python -m pytest -q
+      - name: Test minimum Core install, rollback and reporter recovery
+        run: .venv/bin/python tools/build.py && HA_ENV=.venv bash tests/installed.sh
 
   home-assistant-current:
     name: home-assistant (current)
@@ -59,7 +63,7 @@ jobs:
       - run: uv venv .current && uv pip install --python .current/bin/python homeassistant==2026.12.2 home-assistant-frontend==20261125.5 aiogithubapi==26.0.0
       - run: PYTHONPATH=. .current/bin/python tests/current.py
       - run: .current/bin/python tools/build.py && PYTHONPATH=. .current/bin/python tests/marketplace.py
-      - name: Verify fresh install and upgrades with bridge controls off and on
+      - name: Verify installation, upgrades, rollback and reporter recovery
         id: installed
         shell: bash
         run: |
@@ -100,5 +104,7 @@ jobs:
             timeout --kill-after=15s 180s "$playwright" install-deps chromium firefox
           fi
       - run: node tests/browser.js && BROWSER=firefox node tests/browser.js
+      - name: Measure rendering and enforce row and redraw limits
+        run: node tests/performance.js
       - run: python3 -m venv .docs-venv && .docs-venv/bin/pip install --require-hashes -r requirements_docs.txt
       - run: .docs-venv/bin/python tools/build_site.py && node tests/site.js

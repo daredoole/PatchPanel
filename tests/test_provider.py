@@ -3,11 +3,13 @@
 import pytest
 from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
 from homeassistant.components.update.const import DATA_COMPONENT
+from homeassistant.core import Context
+from homeassistant.exceptions import Unauthorized
 from homeassistant.setup import async_setup_component
 
 
 @pytest.mark.parametrize("features", [1, 3, 9, 11])
-async def test_native_install(hass, features):
+async def test_native_install(hass, features, hass_read_only_user, hass_owner_user):
     calls = []
 
     class Example(UpdateEntity):
@@ -31,7 +33,18 @@ async def test_native_install(hass, features):
         params["version"] = "2"
     if features & 8:
         params["backup"] = True
-    await hass.services.async_call("update", "install", params, blocking=True)
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            "update",
+            "install",
+            params,
+            blocking=True,
+            context=Context(user_id=hass_read_only_user.id),
+        )
+    assert not calls and hass.states.get(entity.entity_id).state == "on"
+    await hass.services.async_call(
+        "update", "install", params, blocking=True, context=Context(user_id=hass_owner_user.id)
+    )
     assert calls == [(params.get("version"), params.get("backup", False))]
     state = hass.states.get(entity.entity_id)
     assert state.state == "off" and state.attributes["installed_version"] == "2"

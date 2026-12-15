@@ -156,3 +156,56 @@ async def test_missing_device(hass, enable_custom_integrations):
     await opts.async_configure(revoke["flow_id"], {})
     await hass.async_block_till_done()
     assert not entry.data["machines"]
+
+
+async def test_isolated_reporters(hass, enable_custom_integrations, hass_client_no_auth, tmp_path):
+    """One reporter can be retired without interrupting the other."""
+    flow = hass.config_entries.flow
+    start = await flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    entry = (await flow.async_configure(start["flow_id"], {}))["result"]
+    await hass.async_block_till_done()
+    client = await hass_client_no_auth()
+    url = str(client.make_url("/"))
+    opts = hass.config_entries.options
+    keys = {}
+    for name in ("First", "Second"):
+        fid = (await opts.async_init(entry.entry_id))["flow_id"]
+        invite = await opts.async_configure(fid, {"machine": name})
+        path = tmp_path / name / "client.json"
+        with (
+            patch.object(agent.sys, "stdin") as stdin,
+            patch("getpass.getpass", return_value=invite["description_placeholders"]["code"]),
+        ):
+            stdin.isatty.return_value = True
+            await hass.async_add_executor_job(agent.pair, url, path)
+        keys[name] = agent.load(path)["key"]
+        await opts.async_configure(fid, {"fingerprint": agent.fingerprint(keys[name])})
+        await hass.async_block_till_done()
+    assert keys["First"] != keys["Second"]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+
+    def received():
+        return {
+            s.attributes["patch_panel_machine"]: s.attributes.get("packages")
+            for s in hass.states.async_all("sensor")
+            if "patch_panel_machine" in s.attributes
+        }
+
+    async def report(name, package):
+        payload = json.dumps(dict(REPORT, packages=[package])).encode()
+        await hass.async_add_executor_job(agent.send, url, keys[name], payload)
+
+    await asyncio.sleep(1.05)
+    await report("First", "one")
+    await report("Second", "two")
+    assert received() == {"First": ["one"], "Second": ["two"]}
+    fid = (await opts.async_init(entry.entry_id))["flow_id"]
+    await opts.async_configure(fid, {"remove": identifier(keys["First"])})
+    await opts.async_configure(fid, {})
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await asyncio.sleep(1.05)
+    await report("Second", "retained")
+    assert received() == {"Second": ["retained"]}
+    assert list(entry.data["machines"]) == [identifier(keys["Second"])]
+    assert not entry.options["controls"]

@@ -80,7 +80,9 @@ export function ready(h, enabled, now) {
     enabled === true &&
     h.user?.is_owner === true &&
     h.user.is_admin === true &&
-    h.connected !== false &&
+    h.connected === true &&
+    typeof h.user.id === "string" &&
+    h.user.id.length > 0 &&
     a?.busy === false &&
     Number.isSafeInteger(a.heartbeat) &&
     a.heartbeat <= now + 5 &&
@@ -189,7 +191,9 @@ export function providerOffer(h, groups, id, idle) {
     !idle ||
     h.user?.is_owner !== true ||
     h.user.is_admin !== true ||
-    h.connected === false ||
+    h.connected !== true ||
+    typeof h.user.id !== "string" ||
+    !h.user.id ||
     h.states[SENSOR]?.attributes?.busy ||
     h.states[SENSOR]?.attributes?.pending ||
     !groups?.installs.has(id) ||
@@ -205,6 +209,8 @@ export function providerOffer(h, groups, id, idle) {
       "homeassistant_core",
     ].includes(provider.platform) ||
     state?.state !== "on" ||
+    typeof state.last_updated !== "string" ||
+    !Number.isFinite(Date.parse(state.last_updated)) ||
     d.device_class === "firmware" ||
     d.in_progress ||
     d.skipped_version ||
@@ -225,6 +231,8 @@ export function providerOffer(h, groups, id, idle) {
     id,
     group: groups.docker.has(id) ? "docker" : "linux",
     platform: provider.platform,
+    owner: h.user.id,
+    entry: provider.config_entry_id,
     device: provider.device_id,
     stamp: state.last_updated,
     from: d.installed_version,

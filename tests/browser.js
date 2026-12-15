@@ -57,8 +57,9 @@ try {
         },
       };
     window.h = {
+      connected: true,
       states,
-      user: { is_admin: true, is_owner: true },
+      user: { id: "owner", is_admin: true, is_owner: true },
       callService: async (...args) => calls.push(args),
     };
     card.hass = h;
@@ -200,6 +201,7 @@ try {
         },
         states: {
           [source]: {
+            last_updated: "2026-01-01T00:00:00Z",
             state,
             attributes: {
               friendly_name: "Music",
@@ -210,6 +212,7 @@ try {
             },
           },
           "update.linux": {
+            last_updated: "2026-01-01T00:00:00Z",
             state: "on",
             attributes: {
               friendly_name: "Packages",
@@ -248,6 +251,32 @@ try {
   await click("Back");
   await click("Install");
   await click("Cancel");
+  await click("Install");
+  await page.evaluate(() =>
+    provider({}, "on", { user: { id: "new-owner", is_admin: true, is_owner: true } }),
+  );
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  await page.evaluate(() => provider());
+  for (const change of ["device", "entry", "timestamp"]) {
+    await click("Install");
+    await page.evaluate((change) => {
+      const current = card.h;
+      const entity = { ...current.entities[source] };
+      const state = { ...current.states[source] };
+      if (change === "device") entity.device_id = "replacement";
+      if (change === "entry") entity.config_entry_id = "replacement";
+      if (change === "timestamp") state.last_updated = "2026-01-02T00:00:00Z";
+      card.hass = {
+        ...current,
+        entities: { ...current.entities, [source]: entity },
+        states: { ...current.states, [source]: state },
+      };
+    }, change);
+    await click("Confirm install");
+    await page.getByText(/permissions changed/).waitFor();
+    await page.evaluate(() => provider());
+  }
+  assert.deepEqual(await page.evaluate(() => providerCalls), []);
   await click("Install");
   await page.evaluate(() => provider({ latest_version: "3" }));
   await click("Confirm install");
@@ -529,7 +558,7 @@ try {
   });
   assert.equal(await page.getByRole("button", { name: "Restart", exact: true }).count(), 0);
   await page.evaluate(() => {
-    h.user = { is_owner: true, is_admin: true };
+    h.user = { id: "owner", is_owner: true, is_admin: true };
     setReport({});
   });
   await click("Setup");
@@ -786,7 +815,7 @@ try {
         };
         card.hass = {
           states: { ...states },
-          user: { is_owner: true, is_admin: true },
+          user: { id: "owner", is_owner: true, is_admin: true },
           connected: true,
           callService: async (d, s, v) =>
             starts.push(v.entity_id.replace("input_button.lab_patch_", "")),
@@ -1077,13 +1106,13 @@ try {
   await click("Cancel");
   await click("Restart Core");
   await page.evaluate(() => {
-    card.hass = { ...card.h, user: { is_admin: true, is_owner: false } };
+    card.hass = { ...card.h, user: { id: "owner", is_admin: true, is_owner: false } };
   });
-  await click("Restart Core now");
+  assert.equal(await page.locator("dialog[open]").count(), 0);
   assert.deepEqual(await page.evaluate(() => coreCalls), []);
   assert.equal(await page.getByRole("button", { name: "Restart Core", exact: true }).count(), 0);
   await page.evaluate(() => {
-    card.hass = { ...card.h, user: { is_admin: true, is_owner: true } };
+    card.hass = { ...card.h, user: { id: "owner", is_admin: true, is_owner: true } };
   });
   await click("Restart Core");
   await page.clock.fastForward(61000);

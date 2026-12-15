@@ -78,6 +78,8 @@ On a compatible bridge, skip holidays with up to two blackout ranges and preview
 
 ## Documentation
 
+- [Release readiness](docs/release-readiness.md) covers the test matrix, rollback drills, permission checks, render times and catalog status.
+
 - [Getting started](docs/getting-started.md) covers installation, permissions and the first update check.
 - [Maintenance](docs/maintenance.md) covers package reports, image tags, owner confirmation and schedules.
 - [Troubleshooting and recovery](docs/troubleshooting.md) covers missing actions, stale reports and rollback.

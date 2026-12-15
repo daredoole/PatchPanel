@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.0b1
+
+* Require an explicit connection and identified owner for maintenance requests. Invalidate open confirmations after a session change. Check the provider state timestamp, device, configuration entry when present, and owner again before dispatching an install.
+* Test Home Assistant permission contexts, reporter isolation and replacement, component rollback and recovery on both supported test runtimes.
+* Publish a repeatable offline rendering benchmark and a checklist for catalog submission. This is a prerelease.
+
 ## 0.9.0b1
 
 * Adds read-only discovery, searchable source groups, Linux pairing guidance and checks for missing providers, permissions and guest protection.

@@ -41,7 +41,7 @@ function fixture() {
   for (const k of [...a.allowed, "confirm", "cancel", "refresh"]) states[PREFIX + k] = {};
   return {
     h: {
-      user: { is_admin: true, is_owner: true },
+      user: { id: "owner", is_admin: true, is_owner: true },
       connected: true,
       states,
       callService: (...args) => calls.push(args),
@@ -60,6 +60,8 @@ test("only the connected owner can request actions with explicit opt-in", () => 
     assert.throws(() => dispatch({ ...h, user }, true, { key: "refresh" }, t));
   }
   assert(!ready({ ...h, connected: false }, true, t));
+  assert(!ready({ ...h, connected: undefined }, true, t));
+  assert(!ready({ ...h, user: { ...h.user, id: "" } }, true, t));
   delete states[SENSOR];
   assert(!ready(h, true, t));
   states[SENSOR] = { attributes: a };
@@ -253,14 +255,33 @@ test("Only explicitly enabled, ready providers can request a single installation
   const id = "update.media";
   const attributes = { installed_version: "1", latest_version: "2", supported_features: 11 };
   const h = {
-    user: { is_admin: true, is_owner: true },
-    states: { [id]: { state: "on", attributes } },
+    connected: true,
+    user: { id: "owner", is_admin: true, is_owner: true },
+    states: { [id]: { state: "on", last_updated: "2026-01-01T00:00:00Z", attributes } },
     entities: { [id]: { platform: "example", device_id: "demo" } },
   };
   const groups = { docker: new Set([id]), linux: new Set(), installs: new Set([id]) };
   const offer = () => providerOffer(h, groups, id, true);
   assert.deepEqual(installParams(offer()), { entity_id: id, version: "2", backup: true });
   assert.equal(offer().group, "docker");
+  const original = offer();
+  for (const last_updated of [undefined, null, "invalid"]) {
+    assert.equal(
+      providerOffer(
+        { ...h, states: { [id]: { ...h.states[id], last_updated } } },
+        groups,
+        id,
+        true,
+      ),
+      null,
+    );
+  }
+  assert.equal(providerOffer({ ...h, connected: undefined }, groups, id, true), null);
+  assert.equal(providerOffer({ ...h, user: { ...h.user, id: "" } }, groups, id, true), null);
+  assert.notDeepEqual(
+    providerOffer({ ...h, user: { ...h.user, id: "other" } }, groups, id, true),
+    original,
+  );
   assert.equal(providerOffer(h, groups, id, false), null);
   assert.equal(providerOffer(h, undefined, id, true), null);
   groups.docker.clear();
