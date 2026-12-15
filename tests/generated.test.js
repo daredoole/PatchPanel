@@ -4,6 +4,7 @@ import test from "node:test";
 import fc from "fast-check";
 import {
   PLAN,
+  orderRollout,
   PREFIX,
   SENSOR,
   dispatch,
@@ -45,7 +46,12 @@ function fleet(ids) {
   };
   const states = { [SENSOR]: { attributes: report }, [PLAN]: {} };
   for (const k of [...allowed, "confirm", "cancel"]) states[PREFIX + k] = {};
-  const h = { user: { ...owner }, connected: true, states, callService: (...args) => calls.push(args) };
+  const h = {
+    user: { ...owner },
+    connected: true,
+    states,
+    callService: (...args) => calls.push(args),
+  };
   return { calls, h, report };
 }
 
@@ -120,7 +126,9 @@ const minute = fc.integer({ min: 0, max: 1439 });
 function time(m) {
   return [Math.floor(m / 60), m % 60].map((v) => String(v).padStart(2, "0")).join(":");
 }
-const days = fc.subarray(["1", "2", "3", "4", "5", "6", "7"], { minLength: 1 }).map((v) => v.join(""));
+const days = fc
+  .subarray(["1", "2", "3", "4", "5", "6", "7"], { minLength: 1 })
+  .map((v) => v.join(""));
 test("Install and reminder windows round trip as one revision without pressing a button", () => {
   check(
     fc.uniqueArray(guest, { minLength: 2, maxLength: 5 }),
@@ -224,6 +232,34 @@ test("Provider options can only narrow the explicitly selected update", () => {
         assert.deepEqual(installParams(result), params);
       }
       assert.deepEqual(calls, []);
+    },
+  );
+});
+
+test("a generated acyclic rollout never adds unselected guests or inverts prerequisites", () => {
+  check(
+    fc.array(
+      fc.record({ parent: fc.nat(200), rank: fc.integer({ min: 0, max: 2 }), pick: fc.boolean() }),
+      { minLength: 1, maxLength: 40 },
+    ),
+    (rows) => {
+      const members = rows.map(({ rank, parent }, i) => ({
+        id: i + 1,
+        ref: String(i),
+        needs: i ? [String(parent % i)] : [],
+        rank,
+      }));
+      const selected = new Set(members.filter((g, i) => i === 0 || rows[i].pick).map((g) => g.ref));
+      const result = orderRollout(members, selected).targets;
+      assert.deepEqual(new Set(result.map((g) => g.ref)), selected);
+      assert.equal(result.length, selected.size);
+      result.forEach((g, i) => {
+        let dep = g.needs[0];
+        while (dep) {
+          if (selected.has(dep)) assert(result.slice(0, i).some((v) => v.ref === dep));
+          dep = members[Number(dep)].needs[0];
+        }
+      });
     },
   );
 });

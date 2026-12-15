@@ -669,6 +669,8 @@ try {
       for (const key of [
         ...keys.filter((k) => k !== "restart_97"),
         "restart_96",
+        "7",
+        "8",
         "confirm",
         "cancel",
       ])
@@ -805,6 +807,162 @@ try {
   assert.equal(await page.locator("dialog[open]").count(), 0);
   assert.deepEqual(await queueCalls(), ["restart_7"]);
   console.log("Restart queue checks passed");
+  await page.evaluate(() => {
+    window.rollout = () => {
+      resetReport();
+      const safety = {
+        ready: true,
+        services: true,
+        containers: true,
+        dependencies: true,
+        connected: true,
+        free_pct: 50,
+        backup: "fresh",
+        backup_at: t - 10,
+      };
+      pushReport({
+        protection: { v: 1, online: true },
+        hosts: current.hosts.slice(0, 3).map((g) => ({ ...g, reboot: false, count: 2, safety })),
+        allowed: ["7", "8"],
+      });
+      card.change("Machines");
+    };
+    rollout();
+  });
+  const planner = () => page.getByRole("button", { name: /Fleet rollout/ }).click();
+  await planner();
+  await click("Edit service for Machine 7");
+  await field("Service group").fill("Photos");
+  await field("Service impact").selectOption({ index: 0 });
+  await field("Requires Machine 8").check();
+  await click("Save service");
+  await field("Filter by service").selectOption("Photos");
+  await click("Select updates");
+  await page.getByText("Dependency only · Machine 8").waitFor();
+  await page.getByText("Canary · Machine 7").waitFor();
+  await click("Clear");
+  await field("Filter by service").selectOption("");
+  await click("Edit service for Machine 8");
+  await field("Requires Machine 7").check();
+  await click("Save service");
+  await click("Select updates");
+  await page.getByText(/Dependency cycle/).waitFor();
+  assert.deepEqual(await queueCalls(), []);
+  await click("Edit service for Machine 8");
+  await field("Requires Machine 7").uncheck();
+  await click("Save service");
+  await page.getByText("Canary · Machine 8").waitFor();
+  await page.getByText("Step 2 · Machine 7").waitFor();
+  await field("Canary guest").selectOption({ index: 1 });
+  await page.getByText(/Choose a canary/).waitFor();
+  await field("Canary guest").selectOption({ index: 2 });
+  await page.getByText("Canary · Machine 8").waitFor();
+  await field("Include Machine 7").uncheck();
+  await page.getByText("May be interrupted · Machine 7").waitFor();
+  await field("Include Machine 7").check();
+  for (const width of [320, 390, 1150]) {
+    await page.setViewportSize({ width, height: 850 });
+    assert(await page.locator("main").evaluate((n) => n.scrollWidth <= n.clientWidth + 1));
+  }
+  const startFleet = async () => {
+    await click("Review rollout");
+    await click("Review canary");
+    assert.deepEqual(await queueCalls(), ["8"]);
+  };
+  const approveGuest = async (id) => {
+    await page.evaluate((id) => pushReport({ pending: String(id), expires: t + 180 }), id);
+    await click("Install now");
+    await reportStep({ pending: "", busy: true, active: String(id) });
+    await reportStep({ active: "refresh" });
+  };
+  const completeGuest = async (id, change = "") =>
+    page.evaluate(
+      ([id, change]) => {
+        const checked = current.checked + 10;
+        const history = [
+          {
+            job: "Update " + id,
+            started: checked - 5,
+            time: checked - 1,
+            trigger: change === "other" ? "schedule" : "owner",
+            code: change === "failure" ? "UNVERIFIED" : "OK",
+          },
+        ];
+        pushReport({
+          checked,
+          history,
+          busy: false,
+          active: "",
+          hosts: current.hosts.map((g) =>
+            g.id === id
+              ? { ...g, reboot: change === "reboot", count: change === "remaining" ? 2 : 0 }
+              : g,
+          ),
+        });
+      },
+      [id, change],
+    );
+  await startFleet();
+  await approveGuest(8);
+  await completeGuest(8);
+  assert.deepEqual(await queueCalls(), ["8", "confirm", "7"]);
+  await approveGuest(7);
+  await completeGuest(7);
+  await page.getByText("All rollout installs verified.").waitFor();
+  assert.deepEqual(await queueCalls(), ["8", "confirm", "7", "confirm"]);
+  for (const reason of ["reboot", "failure", "other", "remaining"]) {
+    await page.evaluate(() => rollout());
+    await planner();
+    await click("Select updates");
+    await startFleet();
+    await approveGuest(8);
+    await completeGuest(8, reason);
+    await page.getByText(/Rollout stopped/).waitFor();
+    assert.deepEqual(await queueCalls(), ["8", "confirm"]);
+  }
+  await page.evaluate(() => rollout());
+  await planner();
+  await click("Select updates");
+  await click("Review rollout");
+  await reportStep({ protection: { v: 1, online: false } });
+  await click("Review canary");
+  await page.getByText(/Fleet changed/).waitFor();
+  assert.deepEqual(await queueCalls(), []);
+  await page.evaluate(() => rollout());
+  await planner();
+  await startFleet();
+  await page.evaluate(() => pushReport({ pending: "8", expires: t + 180 }));
+  await click("Cancel");
+  await page.waitForFunction(() => starts.at(-1) === "cancel");
+  assert.deepEqual(await queueCalls(), ["8", "cancel"]);
+  await reportStep({ pending: "" });
+  await click("‹ Machines");
+  await page.evaluate(() => {
+    card.fleetKey = null;
+    rollout();
+  });
+  await planner();
+  await field("Filter by service").selectOption("Photos");
+  await click("Select updates");
+  await page.getByText("Dependency only · Machine 8").waitFor();
+  await page.evaluate(() => pushReport({ hosts: current.hosts.filter((g) => g.id !== 8) }));
+  await page.getByText(/selected machine or dependency has changed/).waitFor();
+  await click("Edit service for Machine 7");
+  await field("Missing dependency").uncheck();
+  await field("Service group").fill(" ");
+  await click("Save service");
+  assert.equal(await page.locator("dialog[open]").count(), 1);
+  await click("Cancel");
+  await page.evaluate(() => {
+    localStorage.setItem(card.fleetKey, JSON.stringify([{ ref: "invalid" }]));
+    card.fleetKey = null;
+    rollout();
+  });
+  await planner();
+  await page.getByText(/Could not read saved services/).waitFor();
+  await page.evaluate(() => localStorage.removeItem(card.fleetKey));
+  await click("‹ Machines");
+  console.log("Fleet review, explicit confirmations and safety stops passed");
   // Exercise the Core action with a synthetic service only.
   await page.evaluate(() => {
     resetReport();

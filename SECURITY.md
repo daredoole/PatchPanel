@@ -30,3 +30,7 @@ The selection is a UI preference keyed by entity ID. A replacement can reuse an 
 ## Reporting
 
 Use [GitHub private vulnerability reporting](https://github.com/daredoole/PatchPanel/security/advisories/new) when available. Until the repository opens, contact the maintainer privately. Please test the newest beta before reporting if you can do so without triggering any real operations. Include affected versions, expected behavior, redacted evidence and impact. Keep credentials, helper context identifiers and private host details out of public reports. Security reports should be addressed before wider release.
+
+## Fleet planning
+
+The optional planner stores machine identities, service names, impact and dependency references in this browser’s local storage, scoped to the Home Assistant user. Other scripts on the same origin can read or change these preferences. Never put secrets there. Selections, job state and approvals are memory-only. Review plans on a trusted device. Use bridge-side rules for mandatory restrictions. Browser preferences do not govern other clients, direct requests or scheduled actions.

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.7.0b1
+
+* Adds manual fleet rollouts with service groups, impact ratings, dependency ordering, an explicit canary and affected-service previews. Selections never include unrequested prerequisites.
+* Requires owner confirmation for each guest. Stops on uncertain outcomes and new restart requirements. The bridge retains sole authority over guest actions.
+* Includes an interactive simulated rollout, browser tests and generated dependency graphs. Tests clean installation and upgrades from 0.2.0b1 and 0.6.0b1.
+
 ## 0.6.0b1
 
 * Adds optional local Debian and Ubuntu advisory matching to the standalone reporter. Compares epochs, revisions and backports. No new network requests in Home Assistant or the reporter.

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   permitted,
+  orderRollout,
+  rolloutBlock,
   providerOffer,
   installParams,
   ready,
@@ -380,4 +382,85 @@ test("strict recovery evidence is target-specific and checked again at confirmat
   );
   assert(may("cancel"));
   assert.equal(calls.length, 0);
+});
+
+test("fleet order honors prerequisites, impact, stable ties and explicit selection", () => {
+  const guest = (id, rank = 1, ...needs) => ({ ref: String(id), id, rank, needs });
+  const all = [
+    guest(8, 0, "9"),
+    guest(9, 2, "7"),
+    guest(7),
+    guest(6),
+    guest(5, 0),
+    guest(11, 1, "8"),
+    guest(10, 1, "11"),
+  ];
+  const chosen = new Set(["8", "5", "7", "6"]);
+  const { targets, prerequisites, downstream } = orderRollout(all, chosen);
+  assert.deepEqual(
+    targets.map((g) => g.id),
+    [5, 6, 7, 8],
+  );
+  assert.deepEqual(
+    prerequisites.map((g) => g.id),
+    [9],
+  );
+  assert.deepEqual(
+    downstream.map((g) => g.id),
+    [9, 11, 10],
+  );
+  assert.deepEqual([...chosen], ["8", "5", "7", "6"]);
+  assert.equal(orderRollout(all, chosen, "7").targets[0].id, 7);
+  assert.throws(() => orderRollout(all, chosen, "8"), /canary/);
+  for (const invalid of [
+    [],
+    [guest(5, 0, "5")],
+    [guest(5, 0, "8"), guest(8, 0, "5")],
+    [guest(5), guest(5)],
+    [guest(5), { ...guest(5), ref: "other" }],
+    Array.from({ length: 257 }, (_, i) => guest(i)),
+  ])
+    assert.throws(() => orderRollout(invalid, new Set(["5"])));
+  assert.throws(() => orderRollout(all, new Set()));
+});
+test("rollout blocks failures, incomplete reports, revoked access and missing helpers", () => {
+  const { h, a, host, states } = fixture();
+  a.protection = { v: 1, online: true };
+  Object.assign(host, {
+    count: 2,
+    reboot: false,
+    safety: {
+      ready: true,
+      backup: "fresh",
+      backup_at: t - 2,
+      free_pct: 25,
+      connected: true,
+      dependencies: true,
+      services: true,
+      containers: true,
+    },
+  });
+  const block = (change = {}, phase = "target") =>
+    rolloutBlock(h, true, { ...host, ...change }, t, phase);
+  assert.equal(block(), "");
+  for (const change of [
+    { status: "stopped" },
+    { policy: "audit_only" },
+    { reboot: true },
+    { count: 0 },
+    { count: "2" },
+  ])
+    assert(block(change));
+  assert(block({}, "verified"));
+  assert(block({ reboot: null }));
+  assert.equal(block({ count: 0 }, "verified"), "");
+  assert.equal(block({ count: 0 }, "dependency"), "");
+  for (const key of ["confirm", "cancel", "7"]) {
+    const value = states[PREFIX + key];
+    delete states[PREFIX + key];
+    assert(block());
+    states[PREFIX + key] = value;
+  }
+  host.safety.services = false;
+  assert(block({}, "dependency"));
 });
