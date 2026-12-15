@@ -12,7 +12,7 @@ from homeassistant.exceptions import ConfigEntryError
 DOMAIN = "patch_panel"
 PANEL = "patch-panel"
 STATIC = "/patch_panel_static"
-VERSION = "1.0.0b2"
+VERSION = "1.0.0b3"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

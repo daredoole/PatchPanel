@@ -1,6 +1,6 @@
 # Beta verification
 
-Start with [repository settings](docs/GITHUB.md). The release tag for this beta is `v1.0.0b2`. The draft workflow attests the ZIP, standalone reporter and checksum file. Verify each with `gh attestation verify <file> --repo daredoole/PatchPanel`.
+Start with [repository settings](docs/GITHUB.md). The release tag for this beta is `v1.0.0b3`. The draft workflow attests the ZIP, standalone reporter and checksum file. Verify each with `gh attestation verify <file> --repo daredoole/PatchPanel`.
 
 ## Local checks
 
@@ -41,7 +41,7 @@ The config-entry tests run against Home Assistant 2026.10.4. The second environm
 
 Run `bash tests/installed.sh` from a full Git checkout after building the ZIP. It needs Bash, Git, tar, unzip, sha256sum and the `.current` environment. For a shallow clone, fetch the history through the 0.2 beta first.
 
-Run `HA_ENV=.venv bash tests/installed.sh` as well. Each runtime boots seven isolated Home Assistant processes on loopback. The drill performs a clean install, upgrades from 0.2.0b1 with controls off and from 1.0.0b1 with controls on, then restores the older component and reapplies the candidate while keeping the same configuration. It verifies the admin boundary, control preference, panel assets, authenticated reports, reload and removal. After recovery it revokes a reporter, checks that its reports are refused and pairs a replacement. The drill touches no live installation.
+Run `HA_ENV=.venv bash tests/installed.sh` as well. Each runtime boots seven isolated Home Assistant processes on loopback. The drill performs a clean install, upgrades from 0.2.0b1 with controls off and from 1.0.0b2 with controls on, then restores the older component and reapplies the candidate while keeping the same configuration. It verifies the admin boundary, control preference, panel assets, authenticated reports, reload and removal. After recovery it revokes a reporter, checks that its reports are refused and pairs a replacement. The drill touches no live installation.
 
 Check the [release evidence and catalog checklist](docs/release-readiness.md) before deciding on a stable release. Keep test credentials and temporary Home Assistant configurations out of Git.
 
