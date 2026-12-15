@@ -1,3 +1,4 @@
+import { JOBS, workspace, telemetry, phaseLabel } from "./workspace.js?v=1.0.0b4";
 import {
   SENSOR,
   providerOffer,
@@ -18,7 +19,7 @@ import {
   schedulePreview,
   dispatch,
   intervals,
-} from "./policy.js?v=1.0.0b3";
+} from "./policy.js?v=1.0.0b4";
 
 const impacts = ["Low impact", "Standard", "Critical"];
 const now = () => Date.now() / 1000;
@@ -167,27 +168,6 @@ function preview(plan) {
   }
   return lines;
 }
-function safetyDetails(g) {
-  const s = g.safety;
-  const issues = [];
-  if (s?.connected !== true) issues.push("Connection unverified");
-  if (s?.dependencies !== true) issues.push("Check package dependencies");
-  if (s?.services !== true) issues.push("Check system services");
-  if (s?.containers !== true) issues.push("Check containers");
-  const space = Number.isInteger(s?.free_pct) ? text(s.free_pct) + "% free" : "Space unknown";
-  return el(
-    "div",
-    "pad",
-    body("Recovery point", s?.backup_at ? fmt(s.backup_at) : "No recent backup confirmed"),
-    body(
-      "Preflight · " + space,
-      issues.join(" · ") || "Connected · Dependencies, services and containers passed",
-    ),
-    note(
-      "Installs require 15% free space and a backup less than 24 hours old. The bridge checks again before installing.",
-    ),
-  );
-}
 function protectionSummary(a, hosts) {
   const targets = hosts.filter((g) => g.status === "running" && g.id && g.policy === "apply");
   const passed = targets.filter((g) => protectedTarget(a, String(g.id), now())).length;
@@ -244,7 +224,9 @@ const job = (k) =>
       : "Update " + k;
 const limit = 60;
 const pages = {
-  Machines: ["server", "Software Updates"],
+  Updates: ["refresh", "Updates"],
+  Backups: ["shield", "Backups"],
+  Machines: ["server", "Machines"],
   "Automatic Updates": ["clock", "Automatic Updates", "Schedule"],
   Docker: ["docker", "Docker"],
   "Home Assistant": ["home", "Home Assistant", "Home"],
@@ -306,13 +288,28 @@ function refreshSearch(field, area) {
   }
   return true;
 }
+const screens = workspace({
+  el,
+  btn,
+  icon,
+  tile,
+  body,
+  note,
+  fmt,
+  machineID,
+  permitted,
+  array,
+  text,
+  protectedTarget,
+  now,
+});
 class PatchPanel extends HTMLElement {
   constructor() {
     super();
     const root = this.attachShadow({ mode: "open" });
     const css = el("link");
     css.rel = "stylesheet";
-    css.href = new URL("./panel.css?v=1.0.0b3", import.meta.url).href;
+    css.href = new URL("./panel.css?v=1.0.0b4", import.meta.url).href;
     this.main = el("main");
     this.dialog = el("dialog");
     this.nav = el("nav");
@@ -406,6 +403,7 @@ class PatchPanel extends HTMLElement {
       prev.states[networkScore] !== h.states[networkScore] ||
       prev.states[threats] !== h.states[threats] ||
       prev.states[SENSOR] !== h.states[SENSOR] ||
+      prev.states[JOBS] !== h.states[JOBS] ||
       prev.states["sensor.homelab_images"] !== h.states["sensor.homelab_images"]
     ) {
       this.draw();
@@ -451,6 +449,12 @@ class PatchPanel extends HTMLElement {
     return !this.sending && ready(this.h, this.enabled, now());
   }
   change(t) {
+    if (this.drill && this.tab === "Machines") {
+      this.machineQuery = "";
+      this.expanded = null;
+      this.drill = false;
+    }
+    this.moreOpen = false;
     this.planning = false;
     this.notice = "";
     if (t === "Setup") {
@@ -1631,45 +1635,6 @@ class PatchPanel extends HTMLElement {
       );
     }
   }
-  navigation(view, hosts, paired, updates, images, tools, security) {
-    const name =
-      hosts.find((g) => g.id === 0)?.name || this.h.config?.location_name || "Patch Panel";
-    const online = hosts.filter((g) => g.id && g.status === "running").length;
-    const profile = el(
-      "div",
-      "profile",
-      tile("server"),
-      body(
-        name,
-        hosts.length
-          ? online + " guests online"
-          : paired.length
-            ? paired.length + " paired"
-            : "Home Assistant",
-      ),
-    );
-    const counts = {
-      Machines: hosts.filter((g) => g.count > 0).length,
-      Docker: images.filter(imageChange).length,
-      "Home Assistant": updates.length,
-      Security: security,
-      Tools: tools.filter((t) => t[3] === "eligible").length,
-    };
-    const buttons = [profile, el("small", "label", "Updates")];
-    for (const [tab, [glyph, , short]] of Object.entries(pages)) {
-      if (tab === "Setup") continue;
-      if (!hosts.length && !["Docker", "Home Assistant", "Inventory"].includes(tab)) continue;
-      if (tab === (hosts.length ? "Security" : "Inventory"))
-        buttons.push(el("small", "label", "Management"));
-      const item = btn("", () => this.change(tab), tab === view ? "active" : "");
-      item.setAttribute("aria-label", tab);
-      if (tab === view) item.setAttribute("aria-current", "page");
-      item.append(tile(glyph), el("span", "long", tab), el("span", "short", short || tab));
-      if (counts[tab] > 0) item.append(el("span", "count", counts[tab]));
-      buttons.push(item);
-    }
-    this.nav.replaceChildren(...buttons);
-  }
   changeMachines(filter) {
     this.machineQuery = "";
     this.machineFilter = filter;
@@ -1701,7 +1666,7 @@ class PatchPanel extends HTMLElement {
       .filter(([k, v]) => inventory(k, v))
       .map(([, v]) => v.attributes);
     const view = (this.tab ||= hosts.length
-      ? "Machines"
+      ? "Updates"
       : paired.length
         ? "Inventory"
         : "Home Assistant");
@@ -1722,7 +1687,8 @@ class PatchPanel extends HTMLElement {
       0,
     );
     const security = Number.isSafeInteger(a?.security) ? a.security + heldCount : heldCount;
-    this.navigation(view, hosts, paired, updates, images, tools, security);
+    screens.navigation(this, view, hosts, paired, pages);
+    const backupJob = telemetry(states[JOBS], now());
     const mode = this.hasAttribute("light") ? "Dark" : "Light";
     const theme = btn(
       "",
@@ -1791,7 +1757,8 @@ class PatchPanel extends HTMLElement {
     }
     this.trackQueue();
     const refresh =
-      hosts.length && ["Machines", "Activity", "Automatic Updates", "Docker"].includes(view)
+      hosts.length &&
+      ["Updates", "Backups", "Machines", "Activity", "Automatic Updates", "Docker"].includes(view)
         ? this.action("refresh", "Refresh")
         : null;
     refresh?.prepend(icon("refresh"));
@@ -1822,6 +1789,7 @@ class PatchPanel extends HTMLElement {
         actions(menu, setupButton, theme, refresh),
       ),
     );
+    if (hosts.length && !setupView) screens.more(this, area, view);
     if (nativeView && !hosts.length && !paired.length)
       area.append(
         el(
@@ -1851,6 +1819,7 @@ class PatchPanel extends HTMLElement {
       );
     }
     this.progress(area);
+    if (view === "Updates" || view === "Activity") screens.progress(area, a, native, states);
     if (this.batch) {
       const q = this.batch;
       area.append(
@@ -1915,6 +1884,7 @@ class PatchPanel extends HTMLElement {
                   this.show(
                     title,
                     [
+                      ...screens.review(guest, states, a, restart),
                       restart
                         ? "This will interrupt the guest and its services."
                         : a.protection
@@ -1954,7 +1924,15 @@ class PatchPanel extends HTMLElement {
     }
     if (
       !hosts.length &&
-      ["Machines", "Activity", "Automatic Updates", "Security", "Tools"].includes(view)
+      [
+        "Updates",
+        "Backups",
+        "Machines",
+        "Activity",
+        "Automatic Updates",
+        "Security",
+        "Tools",
+      ].includes(view)
     ) {
       if (this.dialog.open) this.dialog.close();
       const status = el(
@@ -2067,6 +2045,20 @@ class PatchPanel extends HTMLElement {
           ),
         );
       this.providers(area, "", native);
+    } else if (view === "Updates") {
+      screens.overview(
+        this,
+        area,
+        a,
+        hosts,
+        backupJob,
+        updates,
+        images.filter(imageChange).length,
+        tools.filter((t) => t[3] === "eligible").length,
+        security,
+      );
+    } else if (view === "Backups") {
+      screens.backups(this, area, a, hosts, backupJob);
     } else if (view === "Machines" && this.planning && hosts.length) {
       this.fleetView(area, a);
     } else if (view === "Machines") {
@@ -2142,7 +2134,12 @@ class PatchPanel extends HTMLElement {
           ),
         );
       }
-      if ("protection" in a) area.append(protectionSummary(a, hosts));
+      if ("protection" in a)
+        area.append(
+          backupJob?.running
+            ? btn("Backup batch running · View queue", () => this.change("Backups"))
+            : protectionSummary(a, hosts),
+        );
       const list = this.restartList();
       if (list.length && !this.batch && !a.pending)
         area.append(
@@ -2231,6 +2228,7 @@ class PatchPanel extends HTMLElement {
           (g.count > 0 || array(a.allowed).includes(String(g.id)));
         const guarded = running && g.id > 0 && g.policy === "apply" && "protection" in a;
         const blocked = guarded && !protectedTarget(a, String(g.id), now());
+        const copying = backupJob?.jobs?.find((j) => j.id === g.id);
         const section = groups.get(
           !running
             ? "Offline"
@@ -2272,9 +2270,15 @@ class PatchPanel extends HTMLElement {
               ? el(
                   "small",
                   "warn",
-                  g.safety?.backup === "fresh" && g.safety.backup_at > now() - 86400
-                    ? "Review preflight checks"
-                    : "Fresh backup required",
+                  backupJob?.running
+                    ? copying
+                      ? phaseLabel(copying)
+                      : "Waiting for backup batch"
+                    : g.safety?.backup === "fresh" &&
+                        g.safety.backup_at > now() - 86400 &&
+                        g.safety.backup_at <= now()
+                      ? "Review preflight checks"
+                      : "Fresh backup required",
                 )
               : null,
             g.held_count || held.length
@@ -2312,7 +2316,7 @@ class PatchPanel extends HTMLElement {
                 : "Restart unavailable. Check owner access, bridge permissions and report freshness.",
             ),
           );
-        if (guarded) box.append(safetyDetails(g));
+        if (guarded) box.append(screens.safetyDetails(g));
         if (!running) box.append(note("Offline machines stay off."));
         else if (g.policy !== "apply" || !g.id)
           box.append(note("Read-only inventory. Review maintenance separately."));
@@ -2736,7 +2740,13 @@ class PatchPanel extends HTMLElement {
       );
       return;
     }
-    if ("protection" in a) area.append(protectionSummary(a, hosts));
+    const backupJob = telemetry(this.h.states[JOBS], now());
+    if ("protection" in a)
+      area.append(
+        backupJob?.running
+          ? btn("Backup batch running · View queue", () => this.change("Backups"))
+          : protectionSummary(a, hosts),
+      );
     const d = (this.draft ??= structuredClone(p));
     const advanced = advancedSchedule(data);
     if (advanced) {

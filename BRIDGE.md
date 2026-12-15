@@ -8,6 +8,18 @@ For the encrypted, read-only Linux reporter, follow [pairing](docs/getting-start
 
 Maintenance inventory and actions use existing Home Assistant entities. The integration accepts no remote maintenance commands. Providers implementing this contract must be trusted independently. Untrusted users may be able to see or interact with the underlying helpers even when the panel is hidden. Isolate them and enforce every permission at the bridge.
 
+## Optional read-only backup status
+
+Publish `sensor.homelab_backup_progress` separately from inventory with state `running` or `idle`. Example attributes for two guests follow.
+
+```json
+{"v":1,"checked":1790000000,"store":"Backup drive","total":4000000000000,"free":3100000000000,"jobs":[{"id":21,"phase":"finished"},{"id":33,"phase":"copying","percent":62}]}
+```
+
+Use a Unix timestamp in seconds and integer byte counts. Storage labels have 1–48 ASCII letters, digits, spaces, dots, underscores or hyphens. Supply up to 128 unique positive guest IDs in queue order. Phase must be `queued`, `copying`, `finished` or `failed`. Only a copying job can include a percentage, an integer from 0 through 100. Idle reports must omit queued and copying jobs. Report at least every five minutes. After 380 seconds the panel hides stale details. Never include raw task logs, credentials or command lines.
+
+The status sensor cannot grant permissions. After a batch, recheck the actual catalog and guest health before publishing eligibility. Verify recovery points again at the executor before an install. A successful copy does not prove restorability.
+
 ## Reports
 
 Keep the bridge busy until the post-install inventory completes. Use the same package policy for simulation and installation. Verify installed tool versions against the guest before publishing candidates. Exclude held packages from counts and action eligibility. Each host can include `held` (a bounded preview of package names), `held_count` (total) and `held_security` (security subset count). Publish details and then the aggregate with a matching check time. Report failures explicitly and withdraw permissions when verification fails.

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.0b4
+
+* Group fleet work into Updates, Machines, Backups and Activity. Find other views under More.
+* Show optional backup progress, pending jobs, failures and capacity alongside independently checked recovery points. Keep existing provider and restart permissions.
+* Show native installation progress, machine health blockers and matching package previews. Add browser and installation checks for these views.
+
 ## 1.0.0b3
 
 * Identify a reported bridge host and explain why Restart All skips it. Block conventional restarts and restart reminders for that host, even if a helper is present.

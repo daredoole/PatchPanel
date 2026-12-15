@@ -2,6 +2,17 @@
 
 These are priorities for upcoming betas. Scope and order can change based on feedback.
 
+## Current release sequence
+
+| Stage | Scope | Gate |
+| --- | --- | --- |
+| 1.0 beta 4 | Four fleet views, live progress, recovery point inspection and backup telemetry | Stale or malformed status cannot grant access. Test upgrades, rollback and mobile navigation. |
+| Backup controls | Optional backup creation, destination review, space checks and independent completion verification | Exercise interrupted jobs on disposable guests. No automatic restores. |
+| Update planning | Preview versions, downtime and dependency order | Stop on stale plans and failed canaries. Keep individual restart consent. |
+| Provider setup | Discover capabilities and test read-only connections | Separate permissions for monitoring, installation and restarts. |
+| Stable | Human authorization review, accessibility testing with users and documented recovery drills | Confirm the scope of third-party executor support. |
+| Later | Docker and Linux coverage, security prioritization, more operating systems, maintenance conditions and Lovelace cards | Test each provider before advertising control support. |
+
 ## 0.5 · Safety and recovery
 
 The first beta shows recovery evidence, checks protected install requests and includes guidance for interrupted work. The external bridge enforces policy and retains the audit log. [See the contract](BRIDGE.md).

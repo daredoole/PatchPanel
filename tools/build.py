@@ -24,6 +24,7 @@ FILES = (
     "brand/icon@2x.png",
     "frontend/panel.js",
     "frontend/policy.js",
+    "frontend/workspace.js",
     "frontend/panel.css",
     "frontend/update.svg",
     "frontend/waves.svg",
@@ -116,7 +117,7 @@ def check():
     require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:b[0-9]+)?", version), "Invalid version")
     require(
         f'VERSION = "{version}"' in (BASE / "__init__.py").read_text()
-        and (BASE / "frontend/panel.js").read_text().count("?v=" + version) == 2,
+        and (BASE / "frontend/panel.js").read_text().count("?v=" + version) == 3,
         "Asset version mismatch",
     )
     return version

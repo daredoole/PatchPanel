@@ -6,7 +6,7 @@
 
 Patch Panel finds the updates your Home Assistant integrations already report. Review installed and available versions, search by device name, and open the provider’s update dialog. No YAML, credentials or agent are needed for this view.
 
-![Dark mode machine inventory with four package updates on the media server, two security candidates, and a stopped backup server](docs/preview.png)
+![Fleet overview with available updates, a restart to review and shortcuts to providers and schedules](docs/images/updates.png)
 
 ## Installation
 
@@ -38,10 +38,12 @@ The portable reporter is read-only. Native installs run through the selected Hom
 
 An existing [compatible bridge](BRIDGE.md) adds the machine inventory shown above. The bridge reports package and Docker changes and decides which actions are permitted. Patch Panel does not install a host agent or connect to machines over SSH.
 
+With a fleet bridge, start in **Updates**. Open **Backups** for recovery point ages and health checks. A compatible progress feed adds the current batch, queue, failures and storage capacity. **More** opens Security, Docker, Home Assistant, Inventory, Tools and Automatic Updates. Without a bridge you still get the native provider and inventory views.
+
 | What you want to do | Where to go |
 | --- | --- |
 | Plan a staged rollout | **Machines** → **Fleet rollout** → edit dependencies → select a canary |
-| Check backup readiness and health | **Machines** → **Safety & recovery** → expand a guest on a protected bridge |
+| Check backup readiness and health | **Backups** → expand a guest under **Recovery points** |
 | Review possible CVE matches | **Security** → **Vendor advisories** on supported bridges, or **Inventory** for a paired reporter with a local feed |
 | Find security candidates or pending restarts | **Machines** → search by name or ID → **Security** or **Restarts** |
 | See which packages need separate review | **Machines** → **Held** → expand a guest |

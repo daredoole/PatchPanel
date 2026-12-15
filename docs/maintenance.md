@@ -2,6 +2,20 @@
 
 These examples use a compatible bridge and a fictional media server, guest **21**. The screenshots show sample data. The Home Assistant owner must enable bridge requests in [setup](getting-started.md) before the controls become available.
 
+## Find the next action
+
+With a fleet bridge, **Updates** groups work by what you can do now. Open a machine to inspect its packages or restart requirement. Use **More** for Home Assistant, Docker, Inventory, Security, Tools and Automatic Updates. Native installations without a bridge keep their existing navigation.
+
+![Updates grouped by eligibility, restarts, provider reviews and maintenance](images/updates.png)
+
+Open **Backups** and expand a guest to see the backup time, expiration, free space and health checks. A failed service can still block installs after a successful backup. Fix the failing check and refresh inventory before retrying.
+
+A compatible provider can publish live jobs separately. **Copy finished** means the provider reported a completed copy. Wait for the bridge to confirm a matching recovery point. A live job may have no percentage. The provider can also omit the queue entirely.
+
+![Phone showing an active copy, a completed copy and recovery checks from an earlier inventory](images/backups-phone.png)
+
+Open **Updates** or **Activity** for provider installation progress. A fresh inventory clears completed guest updates. If the report is delayed, check the provider before retrying.
+
 ## Read the machine report
 
 Open **Machines** and expand a guest. Check the name, numeric ID, running state and report time. In the example, the media server has four package candidates. Two of those four carry a security repository label. The stopped backup server has no package count.

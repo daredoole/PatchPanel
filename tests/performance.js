@@ -15,7 +15,7 @@ for (const engine of [chromium, firefox]) {
             contentType: "text/html",
             body: '<!doctype html><style>body{margin:0;height:100vh}</style><ha-patch-panel></ha-patch-panel><script type="module" src="/panel.js"></script>',
           });
-        if (/^\/(?:panel\.js|policy\.js|panel\.css|waves\.svg|update\.svg)$/.test(url.pathname))
+        if (/^\/(?:panel\.js|workspace\.js|policy\.js|panel\.css|waves\.svg|update\.svg)$/.test(url.pathname))
           return route.fulfill({ path: "custom_components/patch_panel/frontend" + url.pathname });
       }
       errors.push("Unexpected request");

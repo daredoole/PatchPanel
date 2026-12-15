@@ -26,7 +26,11 @@ try {
         body: '<style>body{margin:0;height:100vh}</style><ha-patch-panel></ha-patch-panel><script type="module" src="/panel.js"></script>',
       });
     const path = url.pathname.slice(1);
-    if (!["panel.js", "policy.js", "panel.css", "waves.svg", "update.svg"].includes(path))
+    if (
+      !["panel.js", "policy.js", "workspace.js", "panel.css", "waves.svg", "update.svg"].includes(
+        path,
+      )
+    )
       return route.abort();
     return route.fulfill({
       contentType: path.endsWith("js")
@@ -38,7 +42,17 @@ try {
     });
   });
   await page.goto("http://test.invalid/");
-  const click = (name) => page.getByRole("button", { name, exact: true }).first().click();
+  const click = async (name) => {
+    const button = page.getByRole("button", { name, exact: true }).first();
+    if (
+      ["Automatic Updates", "Security", "Tools", "Docker", "Inventory", "Home Assistant"].includes(
+        name,
+      ) &&
+      !(await button.count())
+    )
+      await page.getByRole("button", { name: "More", exact: true }).click();
+    await button.click();
+  };
   const field = (name) => page.getByLabel(name, { exact: true });
   const patch = (diff) => page.evaluate((diff) => setReport(diff), diff);
   await page.evaluate(() => {
@@ -468,6 +482,140 @@ try {
   await page.locator("summary").first().click();
   await page.getByText(/Check package dependencies/).waitFor();
   await page.locator("summary").first().click();
+  await click("Updates");
+  assert.equal(await page.locator("nav button").count(), 4);
+  await page.getByText("Waiting for backup", { exact: true }).waitFor();
+  await click("Backups");
+  await page.getByText(/does not report live backup jobs/).waitFor();
+  await page.evaluate(() => {
+    window.feedProgress = (phase, percent, age = 0) => {
+      const t = Math.floor(Date.now() / 1000);
+      card.hass = {
+        ...card.h,
+        states: {
+          ...card.h.states,
+          "sensor.homelab_backup_progress": {
+            state: phase === "finished" ? "idle" : "running",
+            attributes: {
+              v: 1,
+              store: "Archive 1",
+              total: 2000000000000,
+              free: 1000000000000,
+              checked: t - age,
+              jobs: [
+                { id: 7, phase, percent },
+                { id: 9, phase: "failed" },
+              ],
+            },
+          },
+        },
+      };
+    };
+    feedProgress("copying", 12);
+  });
+  await page.locator("progress[value='12']").waitFor();
+  await page.locator("details[data-recovery] summary").first().click();
+  await page.evaluate(() => feedProgress("copying", 62));
+  await page.locator("progress[value='62']").waitFor();
+  assert.equal(await page.locator("details[data-recovery][open]").count(), 1);
+  await click("Updates");
+  await click("Media server · Backing up · 62%");
+  await click("Updates");
+  await click("View queue");
+  await page.getByText("Backup failed", { exact: true }).waitFor();
+  await page.evaluate(() => feedProgress("queued", null));
+  await page.getByText("Backup queued", { exact: true }).waitFor();
+  await page.evaluate(() => feedProgress("copying", 83, 400));
+  await page.getByText(/Backup progress unavailable/).waitFor();
+  await page.evaluate(() => feedProgress("finished", null));
+  await page.getByText("Copy finished").waitFor();
+  await click("Updates");
+  assert.equal(await page.getByText("Ready to install").count(), 0);
+  await page.evaluate(() => {
+    window.saveReport = structuredClone(report);
+    window.saveHass = card.h;
+    card.panel = { config: { controls: true } };
+    const t = Math.floor(Date.now() / 1000);
+    window.good = {
+      ...report.hosts[0],
+      safety: {
+        ready: true,
+        backup: "fresh",
+        backup_at: t - 60,
+        free_pct: 60,
+        connected: true,
+        services: true,
+        containers: true,
+        dependencies: true,
+      },
+    };
+    setReport({ hosts: [good], heartbeat: t, checked: t, protection: { v: 1, online: true } });
+    card.hass = {
+      ...card.h,
+      user: { is_owner: true, is_admin: true, id: "owner" },
+      connected: true,
+    };
+  });
+  await page.getByText("Ready to install").waitFor();
+  await click("Backups");
+  await page.locator("details[data-recovery] summary").first().click();
+  await page.getByText(/^Expires /).waitFor();
+  await click("Updates");
+  await click("Media server · Review update");
+  await page.locator("details[open]").first().waitFor();
+  await click("Updates");
+  await page.evaluate(() => {
+    setReport({
+      hosts: [{ ...good, count: 0, reboot: false }],
+      allowed: [],
+      busy: true,
+      active: "refresh",
+      message: "Reading inventory",
+    });
+    card.hass = {
+      ...card.h,
+      states: {
+        ...card.h.states,
+        "update.demo": {
+          state: "on",
+          attributes: { friendly_name: "Example job", in_progress: true, update_percentage: 48 },
+        },
+      },
+    };
+  });
+  await page.evaluate(() => {
+    card.hass = {
+      ...card.h,
+      states: {
+        ...card.h.states,
+        "update.manual": { state: "on", attributes: { friendly_name: "Example" } },
+      },
+    };
+  });
+  await click("Home Assistant · Review providers");
+  await click("Updates");
+  await click("Security · Review findings");
+  await click("Updates");
+  await click("Docker · Review images");
+  await click("Updates");
+  await click("Automatic updates · View schedule");
+  await click("Updates");
+  await page.getByText("48%").waitFor();
+  await page.getByText("Checking inventory").waitFor();
+  assert.equal(await page.getByText("Ready to install").count(), 0);
+  await page.evaluate(() => {
+    setReport({ security: 0, schedule: { held: true } });
+    card.hass = {
+      ...card.h,
+      states: { ...card.h.states, "sensor.homelab_images": { attributes: { containers: [] } } },
+    };
+  });
+  await page.getByText(/No pending actions reported/).waitFor();
+  await page.evaluate(() => {
+    card.panel = { config: {} };
+    card.hass = saveHass;
+    setReport(saveReport);
+  });
   await click("Automatic Updates");
   await page.getByText(/Backup storage offline/).waitFor();
   await click("Activity");
@@ -744,6 +892,8 @@ try {
     await page.setViewportSize({ width, height: 850 });
     for (const tab of [
       "Home Assistant",
+      "Updates",
+      "Backups",
       "Machines",
       "Docker",
       "Automatic Updates",
@@ -1182,23 +1332,26 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(outbound, []);
   if (measure) {
-    const record = (await page.coverage.stopJSCoverage()).find((x) => x.url.includes("/panel.js"));
-    const mask = new Uint8Array(record.source.length);
-    const ranges = record.functions
-      .flatMap((f) => f.ranges)
-      .sort((a, b) => b.endOffset - b.startOffset - (a.endOffset - a.startOffset));
-    for (const r of ranges) mask.fill(Number(r.count > 0), r.startOffset, r.endOffset);
-    const used = mask.reduce((n, v) => n + v, 0) / mask.length;
-    if (process.env.REPORT) {
-      let i = 0;
-      for (const [n, l] of record.source.split("\n").entries()) {
-        if (!mask[i + l.search(/\S/)] && l.trim().length > 2)
-          console.log(n + 1, l.trim().slice(0, 55));
-        i += l.length + 1;
+    const coverage = await page.coverage.stopJSCoverage();
+    for (const asset of ["panel.js", "workspace.js"]) {
+      const record = coverage.find((x) => x.url.includes("/" + asset));
+      const mask = new Uint8Array(record.source.length);
+      const ranges = record.functions
+        .flatMap((f) => f.ranges)
+        .sort((a, b) => b.endOffset - b.startOffset - (a.endOffset - a.startOffset));
+      for (const r of ranges) mask.fill(Number(r.count > 0), r.startOffset, r.endOffset);
+      const used = mask.reduce((n, v) => n + v, 0) / mask.length;
+      if (process.env.REPORT) {
+        let i = 0;
+        for (const [n, l] of record.source.split("\n").entries()) {
+          if (!mask[i + l.search(/\S/)] && l.trim().length > 2)
+            console.log(n + 1, l.trim().slice(0, 55));
+          i += l.length + 1;
+        }
       }
+      console.log("Chromium " + asset + " executed source ranges", (used * 100).toFixed(1) + "%");
+      assert(used >= 0.95);
     }
-    console.log("Chromium panel.js executed source ranges", (used * 100).toFixed(1) + "%");
-    assert(used >= 0.95);
   }
   console.log("Panel scenarios passed");
 } finally {
