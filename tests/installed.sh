@@ -5,7 +5,7 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 python="$root/.current/bin/python"
 baseline=343b4ed527e6633710432159e07109c07fcdf3f8 # v0.2.0b1
-previous=8b4519807e906c0c80556fb112fd6807c850c742 # v0.6.0b1
+previous=460de01739a623a701a5d677c1b5261d34ac36c7 # v0.7.0b1
 git cat-file -e "$baseline^{commit}" || {
   echo "Fetch the 0.2 beta history before running installed tests." >&2
   exit 1
@@ -28,6 +28,6 @@ unzip -q "$archive" -d clean
 "$python" -I -B "$root/tests/installed.py" baseline 0.2.0b1
 unzip -qo "$archive" -d upgrade
 "$python" -I -B "$root/tests/installed.py" upgrade "$version"
-"$python" -I -B "$root/tests/installed.py" baseline 0.6.0b1 opted-in
+"$python" -I -B "$root/tests/installed.py" baseline 0.7.0b1 opted-in
 unzip -qo "$archive" -d opted-in
 "$python" -I -B "$root/tests/installed.py" upgrade "$version" opted-in

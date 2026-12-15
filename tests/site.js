@@ -152,6 +152,10 @@ try {
   await page.getByLabel("Automatic installs 21").check();
   await page.getByLabel("Restart reminders", { exact: true }).check();
   await page.getByLabel("Restart reminders 21").check();
+  await click("Add blackout");
+  await page.getByLabel("Blackout 1 Start").fill("2026-12-24");
+  await page.getByLabel("Blackout 1 End").fill("2026-12-27");
+  await page.getByLabel("Maintenance notifications").selectOption("2");
   await size(985);
   await click("Review changes");
   const review = page.getByRole("dialog");

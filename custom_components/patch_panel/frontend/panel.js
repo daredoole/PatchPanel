@@ -13,9 +13,12 @@ import {
   report,
   ready,
   validPlan,
+  advancedSchedule,
+  validBlackouts,
+  schedulePreview,
   dispatch,
   intervals,
-} from "./policy.js?v=0.7.0b1";
+} from "./policy.js?v=0.8.0b1";
 
 const impacts = ["Low impact", "Standard", "Critical"];
 const now = () => Date.now() / 1000;
@@ -49,6 +52,121 @@ function input(type, label, value, edit) {
   return i;
 }
 const fmt = (t) => (Number.isFinite(t) && t > 0 ? new Date(t * 1000).toLocaleString() : "Unknown");
+const alerts = ["Off", "Failures only", "Failures and summaries"];
+const isoDay = (n) => (n ? String(n).replace(/^(....)(..)(..)$/, "$1-$2-$3") : "");
+const spans = (b) =>
+  b.map(([a, z]) => (a === z ? isoDay(a) : isoDay(a) + " – " + isoDay(z))).join(", ") || "None";
+function maintenanceSummary(area, data) {
+  const m = data?.digest;
+  if (!m) return;
+  area.append(
+    el("h3", "", "Maintenance · " + (m.done ? "Last window" : "In progress")),
+    el(
+      "section",
+      "",
+      row(
+        body(
+          fmt(m.start) + " – " + fmt(m.end),
+          text(m.checked) +
+            " of " +
+            text(m.selected) +
+            " checked · " +
+            text(m.updated) +
+            " updated · " +
+            text(m.blocked) +
+            " blocked",
+        ),
+      ),
+      row(
+        body(
+          text(m.failures) + " failed · " + text(m.restarts) + " pending restart",
+          data.delivery || "Every restart needs confirmation.",
+        ),
+      ),
+    ),
+  );
+}
+function calendarControls(field, d, draw) {
+  const group = el(
+    "section",
+    "",
+    row(
+      body(
+        "Blackout dates",
+        "Skip entire install and reminder windows touching these dates. Both dates count. Inventory checks continue.",
+      ),
+      btn(
+        "Add blackout",
+        () => {
+          d.b.push([0, 0]);
+          draw();
+        },
+        "",
+        d.b.length >= 2,
+      ),
+    ),
+  );
+  d.b.forEach((pair, i) => {
+    group.append(
+      el(
+        "div",
+        "pad line",
+        ...["Start", "End"].map((label, j) => {
+          const date = input("date", "Blackout " + (i + 1) + " " + label, isoDay(pair[j]), (v) => {
+            pair[j] = Number(v.replaceAll("-", ""));
+          });
+          date.min = "2000-01-01";
+          date.max = "2099-12-31";
+          return el("label", "", label, date);
+        }),
+        btn("Remove range " + (i + 1), () => {
+          d.b.splice(i, 1);
+          draw();
+        }),
+      ),
+    );
+  });
+  const mode = el("select");
+  mode.setAttribute("aria-label", "Maintenance notifications");
+  alerts.forEach((label, i) => mode.add(new Option(label, String(i))));
+  mode.value = String(d.n);
+  mode.onchange = () => {
+    d.n = Number(mode.value);
+  };
+  group.append(
+    row(
+      body(
+        "Maintenance notifications",
+        "Counts only in Home Assistant notifications. Other users may see them.",
+      ),
+      mode,
+    ),
+  );
+  field.append(el("h3", "", "Exceptions & notifications"), group);
+}
+function preview(plan) {
+  const lines = ["Blackouts · " + spans(plan.b), "Notifications · " + alerts[plan.n]];
+  const format = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  for (const [label, spec] of [
+    ["Installs", plan.u],
+    ["Reminders", plan.r],
+  ]) {
+    if (spec[0])
+      lines.push(
+        label + " · Next windows in " + format.resolvedOptions().timeZone,
+        ...schedulePreview(spec, plan.b, now()).map(([a, b]) =>
+          format.formatRange(a * 1000, b * 1000),
+        ),
+      );
+  }
+  return lines;
+}
 function safetyDetails(g) {
   const s = g.safety;
   const issues = [];
@@ -167,7 +285,7 @@ class PatchPanel extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const css = el("link");
     css.rel = "stylesheet";
-    css.href = new URL("./panel.css?v=0.7.0b1", import.meta.url).href;
+    css.href = new URL("./panel.css?v=0.8.0b1", import.meta.url).href;
     this.main = el("main");
     this.dialog = el("dialog");
     this.nav = el("nav");
@@ -1489,7 +1607,7 @@ class PatchPanel extends HTMLElement {
     const a = this.bridge,
       states = this.h.states;
     const active = this.shadowRoot.activeElement;
-    if (active?.type === "time" && this.open && !a?.pending) return;
+    if (["time", "date"].includes(active?.type) && this.open && !a?.pending) return;
     if (this.reviewingCore && !this.canRestartCore()) this.reviewingCore = false;
     const position = this.main.scrollTop;
     const hosts = array(a?.hosts).filter(isHost);
@@ -2141,9 +2259,11 @@ class PatchPanel extends HTMLElement {
     } else if (view === "Activity") {
       const list = el(
         "section",
+        "",
         row(body("Bridge status", text(a.message) + " · " + fmt(a.heartbeat))),
       );
       for (const item of array(a.history).slice(0, 30)) list.append(activityEntry(item));
+      maintenanceSummary(area, a.schedule);
       area.append(list);
     } else this.schedule(area, a, hosts);
     this.main.replaceChildren(area);
@@ -2179,7 +2299,13 @@ class PatchPanel extends HTMLElement {
     }
     if ("protection" in a) area.append(protectionSummary(a, hosts));
     const d = (this.draft ??= structuredClone(p));
-    const changed = p.v !== d.v;
+    const advanced = advancedSchedule(data);
+    if (advanced) {
+      d.b ??= [];
+      d.n ??= 0;
+    }
+    const changed = p.v !== d.v || (!advanced && "b" in d);
+    maintenanceSummary(area, data);
     area.append(
       el("h3", "", "Automatic Updates · Eastern time"),
       el(
@@ -2196,6 +2322,15 @@ class PatchPanel extends HTMLElement {
         note(data.notice || ""),
       ),
     );
+    if (advanced)
+      area.append(
+        note("Saved blackouts · " + spans(p.b || []) + " · Notifications · " + alerts[p.n ?? 0]),
+        note(
+          "Window times below use " +
+            Intl.DateTimeFormat().resolvedOptions().timeZone +
+            ". Edit times in Eastern time.",
+        ),
+      );
     if (data.next_check) area.append(note("Next check · " + fmt(data.next_check)));
     for (const [label, window] of [
       ["Next install window", data.install],
@@ -2306,6 +2441,7 @@ class PatchPanel extends HTMLElement {
         "Only running guests are eligible. Docker, host and Home Assistant updates stay manual. Verify your backups first.",
       ),
     );
+    if (advanced) calendarControls(field, d, () => this.draw());
     const review = btn(
       "Review changes",
       () => {
@@ -2313,7 +2449,11 @@ class PatchPanel extends HTMLElement {
         plan.v++;
         if (!validPlan(plan, states, hosts)) {
           this.message =
-            "Select a day, different start and end times and at least one machine per enabled window.";
+            advanced && !validBlackouts(plan.b)
+              ? "Enter both dates for each blackout in chronological order without overlap (2000–2099)."
+              : JSON.stringify(plan).length > 255
+                ? "Schedule exceeds 255 characters. Remove a range or target."
+                : "Select a day, different start and end times and at least one machine per enabled window.";
           this.draw();
           this.main.scrollTop = 0;
           return;
@@ -2337,6 +2477,7 @@ class PatchPanel extends HTMLElement {
             "Eastern time · " + (plan.c ? "Check every " + plan.c + " h" : "Checks off"),
             "Automatic installs · " + describe(plan.u),
             "Restart reminders · " + describe(plan.r),
+            ...(advanced ? preview(plan) : []),
             plan.u[0]
               ? "Selected machines may install packages without further approval. Every reboot still needs confirmation."
               : "Every reboot needs confirmation.",

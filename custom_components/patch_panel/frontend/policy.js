@@ -29,7 +29,12 @@ export function validPlan(plan, states, hosts) {
     !Number.isSafeInteger(plan?.v) ||
     plan.v < 0 ||
     !intervals.includes(plan.c) ||
-    Object.keys(plan).sort().join() !== "c,r,u,v"
+    !(
+      Object.keys(plan).sort().join() === "c,r,u,v" ||
+      (Object.keys(plan).sort().join() === "b,c,n,r,u,v" &&
+        validBlackouts(plan.b) &&
+        [0, 1, 2].includes(plan.n))
+    )
   )
     return false;
   for (const kind of ["u", "r"]) {
@@ -145,6 +150,8 @@ export function dispatch(h, enabled, request, now) {
       !usable(h.states[PLAN]) ||
       !validPlan(request.plan, h.states, a.hosts) ||
       request.plan.v !== a.schedule?.plan?.v + 1 ||
+      ("b" in request.plan && !advancedSchedule(a.schedule)) ||
+      ("b" in a.schedule.plan && !("b" in request.plan)) ||
       (a.failed !== false && request.plan.u[0])
     )
       throw Error("Check times, machines and current revision. Refresh before enabling installs.");
@@ -297,4 +304,81 @@ export function rolloutBlock(h, enabled, g, now, phase) {
   )
     return "Owner access and current bridge approval required";
   return "";
+}
+
+// Calendar dates are inclusive in the scheduler's Eastern time zone.
+export const zone = "America/New_York";
+const dayMs = 86400000;
+const eastern = new Intl.DateTimeFormat("en-US", {
+  timeZone: zone,
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+  hour: "numeric",
+  minute: "numeric",
+  hourCycle: "h23",
+});
+function wall(t) {
+  const parts = Object.fromEntries(eastern.formatToParts(t).map((p) => [p.type, Number(p.value)]));
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
+}
+function instant(t) {
+  // Try both offsets around a transition. The first occurrence wins on a fold.
+  const options = [t - dayMs, t + dayMs].map((at) => t + at - wall(at));
+  return options.sort((a, b) => a - b).find((at) => wall(at) === t);
+}
+function midnight(d) {
+  return Date.UTC(Math.floor(d / 10000), (Math.floor(d / 100) % 100) - 1, d % 100);
+}
+function civil(t) {
+  const d = new Date(t);
+  return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+}
+export function validBlackouts(ranges) {
+  if (!Array.isArray(ranges) || ranges.length > 2) return false;
+  return ranges.every(
+    (pair, i) =>
+      Array.isArray(pair) &&
+      pair.length === 2 &&
+      pair.every(
+        (d) =>
+          Number.isSafeInteger(d) && d >= 20000101 && d <= 20991231 && civil(midnight(d)) === d,
+      ) &&
+      pair[0] <= pair[1] &&
+      (i === 0 || ranges[i - 1][1] < pair[0]),
+  );
+}
+
+export function schedulePreview(spec, ranges, after) {
+  const [on, days, start, end] = spec;
+  const result = [];
+  if (
+    !on ||
+    !days ||
+    !validTime.test(start) ||
+    !validTime.test(end) ||
+    start === end ||
+    !validBlackouts(ranges)
+  )
+    return result;
+  const minutes = (s) => (Number(s.slice(0, 2)) * 60 + Number(s.slice(-2))) * 60000;
+  let day = Math.floor(wall(after * 1000) / dayMs) * dayMs;
+  for (let i = 0; i < 48 && result.length < 3; i++, day += dayMs) {
+    if (!days.includes(String(new Date(day).getUTCDay() || 7))) continue;
+    const a = day + minutes(start),
+      b = day + minutes(end) + (end < start ? dayMs : 0);
+    const conflict = ranges.find(([from, to]) => from <= civil(b - 1) && civil(a) <= to);
+    if (conflict) {
+      day = midnight(conflict[1]);
+      continue;
+    }
+    const first = instant(a),
+      last = instant(b);
+    if (first > after * 1000 && last > first) result.push([first / 1000, last / 1000]);
+  }
+  return result;
+}
+
+export function advancedSchedule(data) {
+  return data?.automation === 1 && data.zone === zone;
 }

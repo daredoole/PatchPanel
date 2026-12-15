@@ -553,6 +553,40 @@ try {
   assert.equal(await page.getByText("Schedule saved.", { exact: true }).count(), 1);
   assert(await field("Automatic installs").isChecked());
   assert(await field("Restart reminders").isEnabled());
+  assert.equal(await field("Maintenance notifications").count(), 0);
+  await patch({
+    schedule: {
+      plan: saved,
+      automation: 1,
+      zone: "America/New_York",
+      digest: {
+        start: 100,
+        end: 200,
+        selected: 3,
+        checked: 2,
+        blocked: 1,
+        updated: 1,
+        failures: 1,
+        restarts: 1,
+        done: true,
+      },
+      delivery: "Summary sent.",
+    },
+  });
+  await click("Add blackout");
+  await click("Review changes");
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  await field("Blackout 1 Start").fill("2026-12-24");
+  await field("Blackout 1 End").fill("2026-12-27");
+  await field("Maintenance notifications").selectOption("2");
+  await click("Add blackout");
+  await click("Remove range 2");
+  await click("Review changes");
+  assert.match(
+    await page.locator("dialog").textContent(),
+    /2026-12-24.*Failures and summaries.*Next windows/,
+  );
+  await click("Cancel");
   await click("Light");
   await click("Dark");
   for (const width of [320, 390, 768, 1280]) {

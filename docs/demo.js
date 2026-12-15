@@ -47,6 +47,19 @@ const data = {
     { id: 42, name: "Backup server", status: "stopped", policy: "audit_only" },
   ],
   schedule: {
+    automation: 1,
+    zone: "America/New_York",
+    digest: {
+      start: now() - 9000,
+      end: now() - 1800,
+      selected: 3,
+      checked: 3,
+      updated: 2,
+      blocked: 1,
+      failures: 0,
+      restarts: 1,
+      done: true,
+    },
     plan: {
       v: 0,
       c: 6,
