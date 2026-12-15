@@ -589,6 +589,35 @@ try {
     h.user = { id: "owner", is_owner: true, is_admin: true };
     setReport({});
   });
+  await page.evaluate(() => {
+    window.originalHosts = report.hosts;
+    setReport({ hosts: [{ ...report.hosts[0], bridge_host: true }, report.hosts[1]] });
+  });
+  await page.getByText(/Restart All skips the update bridge/).waitFor();
+  assert.equal(await page.getByRole("button", { name: /^Restart( All)?$/ }).count(), 0);
+  await page.evaluate(() => {
+    h.panels = {
+      "patch-panel-bridge": {
+        require_admin: true,
+        config: { bridge_id: 7, bridge_name: "Media server" },
+      },
+    };
+    setReport({});
+  });
+  assert.equal(
+    await page.getByRole("link", { name: "Review bridge restart" }).getAttribute("href"),
+    "/patch-panel-bridge",
+  );
+  await page.evaluate(() => {
+    states["sensor.patch_panel_guard"] = { state: "verifying" };
+    setReport({});
+  });
+  await page.getByRole("link", { name: "View restart" }).waitFor();
+  await page.evaluate(() => {
+    delete states["sensor.patch_panel_guard"];
+    delete h.panels;
+    setReport({ hosts: originalHosts });
+  });
   await click("Setup");
   await page.getByText("Owner requests enabled", { exact: true }).waitFor();
   await click("Back");

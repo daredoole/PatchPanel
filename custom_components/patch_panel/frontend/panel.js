@@ -18,7 +18,7 @@ import {
   schedulePreview,
   dispatch,
   intervals,
-} from "./policy.js?v=1.0.0b2";
+} from "./policy.js?v=1.0.0b3";
 
 const impacts = ["Low impact", "Standard", "Critical"];
 const now = () => Date.now() / 1000;
@@ -312,7 +312,7 @@ class PatchPanel extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const css = el("link");
     css.rel = "stylesheet";
-    css.href = new URL("./panel.css?v=1.0.0b2", import.meta.url).href;
+    css.href = new URL("./panel.css?v=1.0.0b3", import.meta.url).href;
     this.main = el("main");
     this.dialog = el("dialog");
     this.nav = el("nav");
@@ -400,6 +400,8 @@ class PatchPanel extends HTMLElement {
       prev.user !== h.user ||
       prev.language !== h.language ||
       prev.entities !== h.entities ||
+      prev.panels !== h.panels ||
+      prev.states["sensor.patch_panel_guard"] !== h.states["sensor.patch_panel_guard"] ||
       prev.connected !== h.connected ||
       prev.states[networkScore] !== h.states[networkScore] ||
       prev.states[threats] !== h.states[threats] ||
@@ -2095,6 +2097,51 @@ class PatchPanel extends HTMLElement {
           ),
         );
       area.append(el("div", "hero", el("span", "gear"), summary));
+      const bridges = hosts.filter((g) => g.bridge_host === true);
+      const guard = this.h.panels?.["patch-panel-bridge"];
+      const phase = this.h.states["sensor.patch_panel_guard"]?.state;
+      for (const g of bridges) {
+        const tracked =
+          bridges.length === 1 &&
+          guard?.require_admin === true &&
+          guard.config?.bridge_id === g.id &&
+          guard.config?.bridge_name === g.name;
+        const observing =
+          tracked &&
+          [
+            "checking",
+            "review",
+            "requested",
+            "restarting",
+            "verifying",
+            "unverified",
+            "blocked",
+          ].includes(phase);
+        if (g.reboot !== true && !observing) continue;
+        const available =
+          tracked &&
+          this.controls &&
+          !this.demo &&
+          this.h.user?.is_owner === true &&
+          this.h.user.is_admin === true &&
+          this.h.connected === true &&
+          !!this.h.user.id;
+        area.append(
+          row(
+            body(
+              "Bridge host · " + g.name + " · " + machineID(g),
+              observing
+                ? "Bridge restart · " + phase + ". Restart All skips this host."
+                : available
+                  ? "This machine runs the update bridge. Review its restart separately."
+                  : "Restart All skips the update bridge. Ask the owner to review this host separately.",
+            ),
+            available
+              ? link(observing ? "View restart" : "Review bridge restart", "/patch-panel-bridge")
+              : null,
+          ),
+        );
+      }
       if ("protection" in a) area.append(protectionSummary(a, hosts));
       const list = this.restartList();
       if (list.length && !this.batch && !a.pending)
@@ -2239,7 +2286,15 @@ class PatchPanel extends HTMLElement {
                     (g.held_security ? " · " + text(g.held_security) + " security" : ""),
                 )
               : null,
-            g.reboot ? el("small", "warn", "Restart required") : null,
+            g.reboot
+              ? el(
+                  "small",
+                  "warn",
+                  g.bridge_host === true
+                    ? "Bridge host · Separate restart required"
+                    : "Restart required",
+                )
+              : null,
           ),
           !g.id ? note("Read only") : null,
           icon("arrow"),
@@ -2249,6 +2304,14 @@ class PatchPanel extends HTMLElement {
         const update = this.action(k, "Update"),
           restart = this.action("restart_" + k, "Restart");
         if (update || restart) box.append(actions(update, restart));
+        if (g.reboot === true && !restart && running && g.id)
+          box.append(
+            note(
+              g.bridge_host === true
+                ? "The bridge cannot verify its own restart. See Bridge host above."
+                : "Restart unavailable. Check owner access, bridge permissions and report freshness.",
+            ),
+          );
         if (guarded) box.append(safetyDetails(g));
         if (!running) box.append(note("Offline machines stay off."));
         else if (g.policy !== "apply" || !g.id)

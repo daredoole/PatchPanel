@@ -18,6 +18,7 @@ export function capabilities(states, hosts, restart) {
     .filter(
       (g) =>
         isHost(g) &&
+        !(restart && g.bridge_host === true) &&
         g.policy === "apply" &&
         idPattern.test(g.id) &&
         states[PREFIX + (restart ? "restart_" : "") + g.id],
@@ -137,7 +138,12 @@ export function permitted(h, enabled, key, now) {
   const id = key.replace(/^restart_/, "");
   if (!idPattern.test(id)) return false;
   const rows = array(a.hosts).filter((g) => isHost(g) && String(g.id) === id);
-  return rows.length === 1 && rows[0].status === "running" && rows[0].policy === "apply";
+  return (
+    rows.length === 1 &&
+    rows[0].status === "running" &&
+    rows[0].policy === "apply" &&
+    !(key.startsWith("restart_") && rows[0].bridge_host === true)
+  );
 }
 
 // Revalidate against current state immediately before dispatch. No generic service names.

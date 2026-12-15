@@ -1,5 +1,9 @@
 # Optional maintenance bridge contract
 
+## Independent restart review
+
+Set `bridge_host: true` on the single machine running the bridge. Exclude it from restart helpers, scheduled restart reminders and the executor. The panel rejects ordinary restart requests for that host and explains the exclusion. A separate installation can register an admin-only Home Assistant panel at `/patch-panel-bridge` with matching numeric `bridge_id` and exact `bridge_name` in its config. Only owners with controls enabled see the review link. Opening it must never request a restart. Independent authorization, locking and verification belong to the external controller. This package does not provide it.
+
 For the encrypted, read-only Linux reporter, follow [pairing](docs/getting-started.md#pair-a-linux-machine). The protocol below concerns a separate, independently operated maintenance provider.
 
 Maintenance inventory and actions use existing Home Assistant entities. The integration accepts no remote maintenance commands. Providers implementing this contract must be trusted independently. Untrusted users may be able to see or interact with the underlying helpers even when the panel is hidden. Isolate them and enforce every permission at the bridge.

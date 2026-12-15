@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.0.0b3
+
+* Identify a reported bridge host and explain why Restart All skips it. Block conventional restarts and restart reminders for that host, even if a helper is present.
+* Link the owner to a separately installed, matching admin review panel. The public package has no host restart executor.
+
 ## 1.0.0b2
 
 * Preserve focus and text selection in Setup, provider and machine searches while results refresh. Announce Setup count changes politely.

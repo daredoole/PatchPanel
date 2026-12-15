@@ -23,6 +23,13 @@ const plan = {
   u: [true, "17", "23:59", "00:00", ["7"]],
   r: [true, "3", "09:00", "11:00", ["7"]],
 };
+test("a bridge cannot reboot itself even with an ordinary restart helper", () => {
+  const { h, a } = fixture();
+  a.hosts[0].bridge_host = true;
+  assert(!permitted(h, true, "restart_7", t));
+  assert(!validPlan(plan, h.states, a.hosts));
+  assert.throws(() => dispatch(h, true, { key: "restart_7", checked: a.checked }, t));
+});
 function fixture() {
   const host = { id: 7, name: "compute", status: "running", policy: "apply" };
   const a = {
