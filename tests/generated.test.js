@@ -22,7 +22,7 @@ const check = (...args) => fc.assert(fc.property(...args), { numRuns, seed });
 const now = 200000;
 const guest = fc.integer({ min: 1, max: 999999999 });
 const features = fc.integer({ min: 0, max: 31 });
-const owner = { is_owner: true, is_admin: true };
+const owner = { id: "owner", is_owner: true, is_admin: true };
 function fleet(ids) {
   const calls = [];
   const hosts = ids.map((id) => ({
@@ -205,7 +205,7 @@ test("Provider options can only narrow the explicitly selected update", () => {
         latest_version: latest,
         supported_features: flags,
       };
-      h.states[id] = { state: "on", attributes };
+      h.states[id] = { state: "on", last_updated: "2026-01-01T00:00:00Z", attributes };
       h.entities = { [id]: { platform: "sample" } };
       const offer = () => providerOffer(h, groups, id, true);
       assert.equal(offer(), null);

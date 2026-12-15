@@ -122,7 +122,7 @@ A bridge is a separate service that reports machine state to Home Assistant and 
 | Administrator without a bridge | Native update list and provider dialogs |
 | Owner with selected install providers | Confirm individual supported updates |
 | Administrator with bridge reports | Machine, container and activity reports |
-| Home Assistant owner with controls enabled | Requests the bridge explicitly allows for current targets |
+| Home Assistant owner with controls enabled | Requests the bridge explicitly allows for current targets, plus a separately confirmed Core restart |
 
 Once the bridge publishes its first machine report, verify the machine names and IDs. If they match your inventory, open **Settings → Devices & services → Patch Panel → Configure**. Enable **Allow owner requests to my existing fleet bridge** only if you trust the bridge to validate each request. Try **Machines → Refresh** first. Verify the report time advances before requesting any maintenance.
 

@@ -30,7 +30,7 @@ The selection is a UI preference keyed by entity ID. A replacement can reuse an 
 
 ## Reporting
 
-Use [GitHub private vulnerability reporting](https://github.com/daredoole/PatchPanel/security/advisories/new) when available. Until the repository opens, contact the maintainer privately. Please test the newest beta before reporting if you can do so without triggering any real operations. Include affected versions, expected behavior, redacted evidence and impact. Keep credentials, helper context identifiers and private host details out of public reports. Security reports should be addressed before wider release.
+Use [GitHub private vulnerability reporting](https://github.com/daredoole/PatchPanel/security/advisories/new) when available. If private reporting is unavailable, contact the maintainer privately. Please test the newest beta before reporting if you can do so without triggering any real operations. Include affected versions, expected behavior, redacted evidence and impact. Keep credentials, helper context identifiers and private host details out of public reports. Security reports should be addressed before wider release.
 
 ## Fleet planning
 

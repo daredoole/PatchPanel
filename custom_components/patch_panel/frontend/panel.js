@@ -18,7 +18,7 @@ import {
   schedulePreview,
   dispatch,
   intervals,
-} from "./policy.js?v=0.9.0b1";
+} from "./policy.js?v=1.0.0b1";
 
 const impacts = ["Low impact", "Standard", "Critical"];
 const now = () => Date.now() / 1000;
@@ -286,7 +286,7 @@ class PatchPanel extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const css = el("link");
     css.rel = "stylesheet";
-    css.href = new URL("./panel.css?v=0.9.0b1", import.meta.url).href;
+    css.href = new URL("./panel.css?v=1.0.0b1", import.meta.url).href;
     this.main = el("main");
     this.dialog = el("dialog");
     this.nav = el("nav");
@@ -344,8 +344,22 @@ class PatchPanel extends HTMLElement {
     const changed = this.reportStamp !== stamp;
     this.reportStamp = stamp;
     this.h = h;
+    const owner =
+      h.connected === true && h.user?.is_admin === true && h.user.is_owner === true
+        ? h.user.id
+        : null;
+    const sessionChanged = this.sessionOwner !== owner;
+    this.sessionOwner = owner;
+    if (prev && sessionChanged) {
+      this.batch = null;
+      this.draft = null;
+      this.dialog.close();
+      this.dialog.replaceChildren();
+      this.reviewingCore = false;
+    }
     if (
       !prev ||
+      sessionChanged ||
       changed ||
       prev.user !== h.user ||
       prev.language !== h.language ||
@@ -1075,7 +1089,11 @@ class PatchPanel extends HTMLElement {
     );
   }
   async install(offer, expires) {
-    if (now() >= expires || JSON.stringify(this.offer(offer.id)) !== JSON.stringify(offer)) {
+    if (
+      document.hidden ||
+      now() >= expires ||
+      JSON.stringify(this.offer(offer.id)) !== JSON.stringify(offer)
+    ) {
       this.notice = "Update details or permissions changed. Review again.";
       this.draw();
       return;
