@@ -26,9 +26,9 @@ try {
   });
   await page.goto("http://demo.invalid/index.html");
   const releases = "https://github.com/daredoole/PatchPanel/releases";
-  const release = await page.getByRole("link", { name: /Get the beta/ }).getAttribute("href");
+  const release = await page.getByRole("link", { name: /Get Patch Panel/ }).getAttribute("href");
   const version = release.split("/tag/v").at(-1);
-  assert.match(version, /^\d+\.\d+\.\d+b\d+$/);
+  assert.match(version, /^\d+\.\d+\.\d+$/);
   assert.equal(release, releases + "/tag/v" + version);
   const downloads = ["patch_panel-" + version + ".zip", "patch_panel_reporter.py", "SHA256SUMS"];
   const projectLinks = [

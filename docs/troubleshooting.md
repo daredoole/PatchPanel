@@ -6,7 +6,7 @@ If a request times out, check the last bridge result and the guest’s current s
 
 | Symptom | What to check |
 | --- | --- |
-| Marketplace only offers main or a commit | Show prereleases for the Patch Panel repository and refresh its information. Verify the version tag before installing. Keep existing managed installations under their package manager. |
+| Marketplace only offers main or a commit | Refresh the Patch Panel repository information and check for a stable release. Verify the version tag before installing. Keep existing managed installations under their package manager. |
 | Marketplace shows the new version but the page still looks old | An installed upgrade needs a Home Assistant Core restart to load. Once Core is back, refresh the browser. |
 | Patch Panel is missing from Add integration | Verify the Core version and the location of `custom_components/patch_panel/manifest.json`. Check for a nested directory and confirm Home Assistant loaded the component after installation. |
 | Setup reports an existing entry | Open the existing entry under Devices & services. Only one entry is supported. |
