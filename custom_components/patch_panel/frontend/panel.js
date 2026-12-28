@@ -1,4 +1,4 @@
-import { JOBS, workspace, telemetry, phaseLabel } from "./workspace.js?v=1.0.0b4";
+import { JOBS, workspace, telemetry, phaseLabel } from "./workspace.js?v=1.0.0";
 import {
   SENSOR,
   providerOffer,
@@ -19,7 +19,7 @@ import {
   schedulePreview,
   dispatch,
   intervals,
-} from "./policy.js?v=1.0.0b4";
+} from "./policy.js?v=1.0.0";
 
 const impacts = ["Low impact", "Standard", "Critical"];
 const now = () => Date.now() / 1000;
@@ -309,7 +309,7 @@ class PatchPanel extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const css = el("link");
     css.rel = "stylesheet";
-    css.href = new URL("./panel.css?v=1.0.0b4", import.meta.url).href;
+    css.href = new URL("./panel.css?v=1.0.0", import.meta.url).href;
     this.main = el("main");
     this.dialog = el("dialog");
     this.nav = el("nav");

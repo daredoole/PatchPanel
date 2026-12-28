@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.0
+
+First stable release. The integration is unchanged from 1.0.0b4 apart from version identifiers and frontend cache keys. Marketplace users can install this version without enabling prereleases.
+
 ## 1.0.0b4
 
 * Group fleet work into Updates, Machines, Backups and Activity. Find other views under More.
