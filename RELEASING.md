@@ -1,6 +1,6 @@
-# Beta verification
+# Release verification
 
-Start with [repository settings](docs/GITHUB.md). The release tag for this beta is `v1.0.0b4`. The draft workflow attests the ZIP, standalone reporter and checksum file. Verify each with `gh attestation verify <file> --repo daredoole/PatchPanel`.
+Start with [repository settings](docs/GITHUB.md). The release tag for this version is `v1.0.0`. The draft workflow attests the ZIP, standalone reporter and checksum file. Verify each with `gh attestation verify <file> --repo daredoole/PatchPanel`.
 
 ## Local checks
 

@@ -49,4 +49,4 @@ The first 1.0 beta adds [release evidence](docs/release-readiness.md), a repeata
 
 The second 1.0 beta keeps searches focused during refresh, identifies update targets to screen readers and restores keyboard focus after cancellation. An automated Orca and Firefox check covered these actions with simulated providers.
 
-Before stable promotion, complete human review of the authorization boundary, exercise assistive technology with users and confirm the scope of any integration claims about external executors. Default catalog inclusion is tracked separately.
+The maintainer confirmed completion of human authorization review and assistive-technology testing with users for 1.0.0. Third-party executors require separate validation. Default catalog inclusion is tracked separately.

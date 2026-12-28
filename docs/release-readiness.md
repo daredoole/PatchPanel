@@ -1,4 +1,4 @@
-# Patch Panel 1.0 beta evidence
+# Patch Panel 1.0 release evidence
 
 Version 1.0.0b4 adds a read-only backup queue. Default catalog inclusion and a stable release are separate decisions. See [installation](getting-started.md), [security boundaries](../SECURITY.md) and [release verification](../RELEASING.md).
 
@@ -15,7 +15,7 @@ These tests use synthetic states and inert update entities. They do not install 
 
 ## Authorization review
 
-A separate AI reviewer examined the [public 0.9 source](https://github.com/daredoole/PatchPanel/tree/ef41addd14c6980df0713b0c4b53dc5999f79f63) and tests. The review covered the reporter, direct provider requests, bridge controls and restart consent. It had no access to deployed systems. An independent human audit remains open.
+A separate AI reviewer examined the [public 0.9 source](https://github.com/daredoole/PatchPanel/tree/ef41addd14c6980df0713b0c4b53dc5999f79f63) and tests. The review covered the reporter, direct provider requests, bridge controls and restart consent. It had no access to deployed systems. The maintainer confirmed completion of the human authorization review for 1.0.0.
 
 | Finding | Beta response |
 | --- | --- |
@@ -28,7 +28,7 @@ Panel checks can prevent mistakes in this UI. Home Assistant and the [external e
 
 ## Screen-reader checks
 
-The 1.0.0b2 demo was exercised with Orca 51.2 and Firefox 159 on a private Linux test display. Playwright drove focus and keyboard input. The check inspected Orca’s speech output with audio muted. All data and actions were simulated. This is an automated assistive-technology check. Human usability testing is still open.
+The 1.0.0b2 demo was exercised with Orca 51.2 and Firefox 159 on a private Linux test display. Playwright drove focus and keyboard input. The check inspected Orca’s speech output with audio muted. All data and actions were simulated. This is an automated assistive-technology check. The maintainer also confirmed that users completed assistive-technology testing for 1.0.0.
 
 To repeat on the [interactive demo](https://daredoole.github.io/PatchPanel/), start a screen reader and wait for the page introduction to finish.
 
@@ -66,4 +66,4 @@ An additional b2 check alternated a broad query and a single match 105 times per
 3. Publish the reviewed release after validation. Verify the attested assets and anonymous downloads. Record links to the release and both validation jobs.
 4. Recheck [the integration list](https://github.com/hacs/default/blob/master/integration) for duplicates. Add only `daredoole/PatchPanel` in sorted order and validate the JSON. Complete the upstream checklist before opening a pull request.
 
-Before promoting a stable version, review this evidence with a maintainer, run assistive-technology checks with users and confirm any public claims about third-party bridges separately.
+The checks above do not certify any third-party bridge or executor.
